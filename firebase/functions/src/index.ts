@@ -9,11 +9,30 @@ import {applyGoogleRoadMetrics} from "./dispatch/routes-api-service";
 import {CourierCandidate, GeoPoint} from "./dispatch/contracts";
 import {createBalanceService} from "./balance-service";
 import {createAdminPushService} from "./admin-push";
+import {createOperationsService} from "./operations-service";
+import {createShiftService} from "./shift-service";
 import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuffix, verifyDeliveryConfirmation, requireConfirmedDelivery} from "./delivery-confirmation";
 
 admin.initializeApp();
 
 const db = admin.firestore();
+
+const operationsService = createOperationsService(db, verifyAdmin);
+export const getAdminCrmData = functions.https.onCall(operationsService.getMetadata);
+export const saveClientProfile = functions.https.onCall(operationsService.saveClient);
+export const saveOrderAnnotation = functions.https.onCall(operationsService.saveOrder);
+export const createDispatcherRequest = functions.https.onCall(operationsService.createRequest);
+export const getDispatcherRequests = functions.https.onCall(operationsService.listRequests);
+export const getCourierDispatcherRequests = functions.https.onCall(operationsService.getCourierRequests);
+export const resolveDispatcherRequest = functions.https.onCall(operationsService.resolveRequest);
+
+const shiftService = createShiftService(db);
+export const setCourierShift = functions.https.onCall(shiftService.setShift);
+export const getCourierDaySummary = functions.https.onCall(shiftService.summary);
+export const trackCourierShiftChanges = functions.runWith({failurePolicy: true}).firestore.document("users/{courierId}").onUpdate(async (change, context) => {
+  if (change.before.get("isOnShift") === change.after.get("isOnShift")) return;
+  await shiftService.reconcile(context.params.courierId);
+});
 
 type AdminOrderStage =
   | "NEW"
@@ -2674,6 +2693,10 @@ export const updateCommission = functions.https.onCall(async (data, context) => 
 
 const balanceService = createBalanceService(db, verifyAdmin);
 const adminPushService = createAdminPushService(db, verifyAdmin);
+export const notifyAdminsOfDispatcherRequest = functions.runWith({failurePolicy: true}).firestore
+  .document("dispatcherRequests/{requestId}").onCreate(async (_snapshot, context) => {
+    await adminPushService.notifyDispatcherRequest(context.params.requestId);
+  });
 export const getAdminWebPushConfig = functions.https.onCall(data => adminPushService.getConfig(data));
 export const setAdminWebPushConfig = functions.https.onCall(data => adminPushService.saveConfig(data));
 export const registerAdminWebPush = functions.https.onCall(data => adminPushService.register(data));

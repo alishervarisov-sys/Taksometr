@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +40,7 @@ import com.zaki.taksometr.util.Strings
 import com.zaki.taksometr.util.str
 import java.text.SimpleDateFormat
 import java.util.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -399,7 +401,7 @@ fun ProfileScreen(
                 ProfileShortcut(Icons.Default.History, str(Strings.recentOrders), onHistoryClick)
             }
             item {
-                ProfileShortcut(Icons.Default.CalendarMonth, str(Strings.byDays), onDaysClick)
+                ProfileShortcut(Icons.Default.CalendarMonth, "Итог смены и статистика по дням", onDaysClick)
             }
             item {
                 ProfileShortcut(Icons.Default.ReceiptLong, "Комиссии и операции", onTransactionsClick)
@@ -693,6 +695,10 @@ fun DailyStatsScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val summaryDateFormat = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("Asia/Dushanbe") } }
+    var summaryDay by rememberSaveable { mutableStateOf(summaryDateFormat.format(Date())) }
+    val dayListState = rememberLazyListState()
+    val summaryScope = rememberCoroutineScope()
     Scaffold(
         containerColor = CourierCanvas,
 
@@ -713,17 +719,23 @@ fun DailyStatsScreen(
         }
     ) { paddingValues ->
         LazyColumn(
+            state = dayListState,
             modifier = Modifier.fillMaxSize().padding(paddingValues).padding(horizontal = 16.dp),
             contentPadding = PaddingValues(vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item { ShiftSummaryPanel(day = summaryDay, onDayChange = { summaryDay = it }) }
+            item { Text("История по дням · нажмите день для подробностей", style = MaterialTheme.typography.bodySmall) }
             if (state.isLoading) {
                 item { CircularProgressIndicator() }
             } else if (state.dailyStats.isEmpty()) {
                 item { Text(str(Strings.noDeliveries)) }
             } else {
                 items(state.dailyStats, key = { it.dayStartMillis }) { day ->
-                    DailyStatRow(day)
+                    Box(Modifier.clickable {
+                        summaryDay = summaryDateFormat.format(Date(day.dayStartMillis))
+                        summaryScope.launch { dayListState.animateScrollToItem(0) }
+                    }) { DailyStatRow(day) }
                 }
             }
         }
@@ -877,7 +889,7 @@ private fun DailyStatRow(day: DailyStat) {
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()).format(Date(day.dayStartMillis)),
+                    text = SimpleDateFormat("dd MMMM yyyy", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("Asia/Dushanbe") }.format(Date(day.dayStartMillis)),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium
                 )

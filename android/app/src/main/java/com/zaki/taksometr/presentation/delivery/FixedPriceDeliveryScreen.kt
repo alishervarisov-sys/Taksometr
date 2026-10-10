@@ -51,6 +51,7 @@ fun FixedPriceDeliveryScreen(
         topBar = {
             TopAppBar(
                 title = { Text(str(Strings.delivery)) },
+                actions = { delivery?.let { com.zaki.taksometr.presentation.components.DispatcherContactButton(it.id) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = str(Strings.back))

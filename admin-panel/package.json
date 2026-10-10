@@ -21,9 +21,12 @@
     "@types/react": "^18.2.39",
     "@types/react-dom": "^18.2.17",
     "@vitejs/plugin-react": "^4.2.1",
+    "react-test-renderer": "^18.3.1",
     "vite": "^5.0.6"
   },
   "scripts": {
+    "test:crm": "node scripts/check-crm.cjs",
+    "test:order-autocomplete": "node scripts/check-order-autocomplete.cjs",
     "test:push-worker": "node scripts/check-push-worker.cjs",
     "dev": "vite",
     "build": "tsc && vite build",

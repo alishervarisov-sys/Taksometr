@@ -157,11 +157,27 @@ Active routes/pages:
   is isolated from the deliveries table, and its memoized map updates only when
   map inputs change. Shared saved address corrections are in
   `utils/orderAddressPoints.ts`; phone/address suggestions use `OrderAutocomplete.tsx`.
-  Published to `https://zakitaksometr.web.app` on 2026-10-09 (Hosting only).
-  The published HTML and new bundle returned HTTP 200; the Windows installer
-  download remains available. Browser timing verification is still outstanding.
+  Autocomplete text is local to each field; `CreateOrderDialog` keeps the latest
+  text in refs for submission/map picks, avoiding form-wide renders per key.
+  `utils/latestSuggestionSearch.ts` cancels superseded searches (400 ms debounce,
+  4 s deadline); `utils/orderSuggestionQuery.ts` uses rule-checked Firestore REST
+  projections to exclude large route fields and avoid per-prefix IndexedDB work.
+  Published to `https://zakitaksometr.web.app` on 2026-10-10 (Hosting only), bundle
+  `index-Ccvsw7ph.js`. React regression checks and the production build passed;
+  all four projected Firestore queries returned HTTP 200. Published HTML matched
+  staging, and the bundle/Windows installer returned HTTP 200. Browser timing
+  on the affected device is still unmeasured.
 - `/smart-dispatch` → `SmartDispatch.tsx` (live offer/response audit and configuration)
 - `/clients` → `Clients.tsx`
+  Internal client profiles and completed/cancelled delivery/taxi annotations use
+  `components/Crm.tsx`, shared by Clients, Deliveries and Taxi. The profile keeps
+  a display name, color, dispatcher notes, tags, saved addresses and written
+  individual terms (terms do not automatically change prices). Phone keys unify
+  local nine-digit and +992 formats. Metadata is loaded through admin callables,
+  stays in memory, refreshes every 30 seconds and uses revision checks on saves.
+- `/dispatcher-requests` → `DispatcherRequests.tsx`
+  Header/sidebar badges show open requests; dispatchers open the linked delivery
+  and answer/resolve it. Browser push uses the existing admin session/token setup.
 - `/map` → `MapView.tsx`
 - `/tracking` → `Tracking.tsx`
 - `/statistics` → `Statistics.tsx`
@@ -269,11 +285,43 @@ the Telegram poller; `taxiDrivers.ts` owns approve/reject/block/broadcast/create
 
 ### Main Firestore contract
 
+Operations additions (2026-10-10, local implementation; not deployed):
+`functions/src/operations-service.ts` owns `getAdminCrmData`, `saveClientProfile`,
+`saveOrderAnnotation`, `createDispatcherRequest`, `getDispatcherRequests`,
+`getCourierDispatcherRequests` and `resolveDispatcherRequest`.
+`clientProfiles`, `orderAnnotations` and `dispatcherRequests` deny direct client
+reads/writes. Notes stay off public order/user documents. Request IDs survive
+Android retries; ownership is checked against the delivery's current courier.
+Resolve creates one reply in the existing courier notification outbox.
+`notifyAdminsOfDispatcherRequest` sends Web Push to `/dispatcher-requests`.
+Identity verification follows the existing custom login/verifyAdmin convention;
+this feature does not migrate the project's authentication model.
+
+`functions/src/shift-service.ts` owns `setCourierShift`, `getCourierDaySummary`
+and `trackCourierShiftChanges`. Sessions are server-only documents under
+`users/{courierId}/shiftSessions`; `activeShiftSessionId` and `shiftTrackingSince`
+are server-owned user fields. Repeated starts share one open session; admin
+changes to `isOnShift` are reconciled without reverting a newer switch.
+Android initializes tracking on its first updated home screen, toggles through
+the callable and attempts to close the shift on logout (internet required).
+`presentation/profile/ShiftSummaryPanel.kt` adds a selectable daily summary to
+the existing `DailyStatsScreen` in `ProfileScreen.kt`. Date boundaries use
+Asia/Dushanbe and deliveries count by `endTime`. Gross minus recorded commission
+is earnings after commission, excluding goods, transfers and top-ups. Summaries
+read synced server data; old shift hours are not reconstructed.
+`presentation/components/DispatcherContactButton.kt` adds the +992930309100
+dialer and persistent request drafts to active/fixed-price/history deliveries.
+Deployment requires the new Functions, rules and indexes before distributing
+the updated Android app and publishing the admin build.
+
 Search all clients plus rules before changing a field. Important collections:
 
 - `users`: admins, couriers, client linkage, balance, status/location
 - `deliveries`: standard and marketplace delivery lifecycle/routes/cost
 - `deliveryConfirmations`: server-only recipient codes, retry limits and JPEG proof
+- `clientProfiles`, `orderAnnotations`: server-only CRM metadata and colored notes
+- `dispatcherRequests`: server-only courier requests and dispatcher replies
+- `users/{courierId}/shiftSessions`: server-owned work intervals for day summaries
 - `tariffs`: pricing configuration
 - `settings`: commission, app version, Telegram/taxi state
 - `transactions`: courier commission/balance operations
@@ -367,8 +415,17 @@ npm run build
 ```
 
 TypeScript plus Vite build is the main local web compilation check.
+`npm run test:crm` runs actual React editors with Firebase/visual widgets mocked:
+conflicting edits preserve drafts, revisions advance, addresses persist, and
+in-flight refreshes cannot erase newly saved notes/colors.
 `npm run test:push-worker` checks worker restart with no tabs, unrelated visible
 pages, logout/account isolation, malformed payloads, and notification navigation.
+`npm run test:order-autocomplete` checks cancellation/timeouts, projected queries,
+input isolation from other controls/maps, latest draft submission, coordinate
+invalidation, saved-address resets, and successful/empty/failed lookup results.
+It runs real React components with visual widgets and Firebase substituted.
+`node scripts/probe-order-suggestions.cjs` is a manual, read-only production probe
+for the four phone/address prefix queries; it prints status/counts only.
 
 ### Cloud Functions
 
@@ -380,6 +437,12 @@ npm run build
 Balance workflow verification (same Cloud Functions directory):
 `npm run test:balance` covers competing approvals, duplicate retries, no credit
 on submission/rejection, paid/debt records, and low-balance event ordering.
+`npm run test:operations` checks CRM validation and Tajikistan day/shift/commission
+calculations. `npm run test:operations:emulator` exercises competing CRM saves,
+delivery/taxi annotations, request ownership/idempotency, single reply outbox,
+concurrent shift starts, midnight summaries and actual private Firestore rules
+in the isolated `demo-zaki-operations` project. Device checks are listed in
+`android/OPERATIONS_CHECKLIST.md`.
 
 Proof-of-delivery verification (same directory): `npm run test:confirmation`
 checks required evidence, JPEG envelope validation and code retry limits.

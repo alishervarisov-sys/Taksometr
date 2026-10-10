@@ -40,6 +40,16 @@ export function createAdminPushService(db: admin.firestore.Firestore, verifyAdmi
   async function notifyRequest(requestId: string) {
     const request = await db.collection("balanceTopUpRequests").doc(requestId).get();
     if (!request.exists || request.get("status") !== "PENDING") return;
+    await sendToAdmins({type: "BALANCE_TOP_UP_REQUEST", requestId, title: "Заявка на пополнение баланса",
+      body: `${request.get("courierName") || "Курьер"} просит пополнить баланс на ${request.get("amount")} сомони`});
+  }
+  async function notifyDispatcherRequest(requestId: string) {
+    const request = await db.collection("dispatcherRequests").doc(requestId).get();
+    if (!request.exists || request.get("status") !== "OPEN") return;
+    await sendToAdmins({type: "DISPATCHER_REQUEST", requestId, title: "Обращение курьера",
+      body: `${request.get("courierName") || "Курьер"}: ${String(request.get("message") || "").slice(0, 180)}`});
+  }
+  async function sendToAdmins(data: Record<string, string>) {
     const tokens = await db.collection("adminPushTokens").get();
     let retry = false;
     for (const target of tokens.docs) {
@@ -52,11 +62,7 @@ export function createAdminPushService(db: admin.firestore.Firestore, verifyAdmi
       try {
         await admin.messaging().send({
           token: target.get("token"),
-          data: {
-            type: "BALANCE_TOP_UP_REQUEST", requestId, adminId: target.get("adminId"),
-            title: "Заявка на пополнение баланса",
-            body: `${request.get("courierName") || "Курьер"} просит пополнить баланс на ${request.get("amount")} сомони`,
-          },
+          data: {...data, adminId: target.get("adminId")},
           webpush: {headers: {Urgency: "high", TTL: "86400"}},
         });
       } catch (error: any) {
@@ -68,7 +74,7 @@ export function createAdminPushService(db: admin.firestore.Firestore, verifyAdmi
         }
       }
     }
-    if (retry) throw new Error("Retry top-up request web push");
+    if (retry) throw new Error("Retry admin request web push");
   }
-  return {getConfig, saveConfig, register, listRequests, notifyRequest};
+  return {getConfig, saveConfig, register, listRequests, notifyRequest, notifyDispatcherRequest};
 }

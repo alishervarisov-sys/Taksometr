@@ -81,8 +81,10 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
   // afterwards invalidates them. 'map' means the point was picked on the map.
   const coordSourceRef = useRef<{ pickup: 'autocomplete' | 'map' | null; destination: 'autocomplete' | 'map' | null }>({ pickup: null, destination: null });
   const selectedAddressRef = useRef<{ pickup: string | null; destination: string | null }>({ pickup: null, destination: null });
-  const createFormRef = useRef(createForm);
-  createFormRef.current = createForm;
+  // Text belongs to the autocomplete fields; retain the latest draft for map
+  // clicks and submission without rendering every other form control per key.
+  const textDraftRef = useRef({ clientPhone: '', pickupAddress: '', destinationAddress: '' });
+  const [addressRevision, setAddressRevision] = useState({ pickup: 0, destination: 0 });
   const clientAddressSeqRef = useRef(0);
   useEffect(() => () => { clientAddressSeqRef.current += 1; }, []);
 
@@ -92,12 +94,12 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
     setMapCenter(center);
     localStorage.setItem('zaki_admin_map_center', JSON.stringify(center));
     if (mapPickerMode === 'pickup') {
-      saveAddressPoint(createFormRef.current.pickupAddress, lat, lng);
+      saveAddressPoint(textDraftRef.current.pickupAddress, lat, lng);
       setCreateForm(prev => ({ ...prev, pickupLat: String(lat), pickupLng: String(lng) }));
       coordSourceRef.current.pickup = 'map';
     }
     if (mapPickerMode === 'destination') {
-      saveAddressPoint(createFormRef.current.destinationAddress, lat, lng);
+      saveAddressPoint(textDraftRef.current.destinationAddress, lat, lng);
       setCreateForm(prev => ({ ...prev, destinationLat: String(lat), destinationLng: String(lng) }));
       coordSourceRef.current.destination = 'map';
     }
@@ -106,6 +108,8 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
   // Prefer the point that an admin corrected manually for this address. This
   // prevents an old, inaccurate historical order from moving the marker back.
   const applyAddressSuggestion = (field: 'pickup' | 'destination', s: AddressSuggestion) => {
+    textDraftRef.current[field === 'pickup' ? 'pickupAddress' : 'destinationAddress'] = s.address;
+    setAddressRevision(prev => ({ ...prev, [field]: prev[field] + 1 }));
     const savedPoint = getSavedAddressPoint(s.address);
     const point = savedPoint || s;
     setCreateForm(prev => field === 'pickup'
@@ -121,6 +125,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
   // Manual typing: if the user edits an address previously filled from
   // autocomplete, the old coordinates no longer match — drop them.
   const handleAddressInputChange = (field: 'pickup' | 'destination', text: string) => {
+    textDraftRef.current[field === 'pickup' ? 'pickupAddress' : 'destinationAddress'] = text;
     const selected = selectedAddressRef.current[field];
     const invalidatePoint = coordSourceRef.current[field] === 'autocomplete' &&
       selected != null && text.trim() !== selected.trim();
@@ -128,26 +133,22 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
       coordSourceRef.current[field] = null;
       selectedAddressRef.current[field] = null;
     }
-    setCreateForm(prev => {
-      const next = field === 'pickup' ? { ...prev, pickupAddress: text } : { ...prev, destinationAddress: text };
-      if (invalidatePoint) {
-        if (field === 'pickup') { next.pickupLat = ''; next.pickupLng = ''; }
-        else { next.destinationLat = ''; next.destinationLng = ''; }
-      }
-      return next;
-    });
+    if (invalidatePoint) setCreateForm(prev => field === 'pickup'
+      ? { ...prev, pickupLat: '', pickupLng: '' }
+      : { ...prev, destinationLat: '', destinationLng: '' });
   };
 
   const handleClientPhoneInput = (phone: string) => {
     clientAddressSeqRef.current += 1;
-    setCreateForm(prev => ({ ...prev, clientPhone: phone }));
-    setClientAddresses([]);
-    setLoadingClientAddresses(false);
+    textDraftRef.current.clientPhone = phone;
+    if (clientAddresses.length > 0) setClientAddresses([]);
+    if (loadingClientAddresses) setLoadingClientAddresses(false);
   };
 
   // Phone → client's saved addresses (from their order history).
   const handleClientSelect = async (s: PhoneSuggestion) => {
     const seq = ++clientAddressSeqRef.current;
+    textDraftRef.current.clientPhone = s.phone;
     setCreateForm(prev => ({ ...prev, clientPhone: s.phone }));
     setClientAddresses([]);
     setLoadingClientAddresses(true);
@@ -166,13 +167,14 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
   };
 
   const handleCreateMarketplaceOrder = async () => {
-    if (!createForm.clientPhone || !createForm.pickupLat || !createForm.pickupLng) {
+    const form = { ...createForm, ...textDraftRef.current };
+    if (!form.clientPhone || !form.pickupLat || !form.pickupLng) {
       alert('Заполните телефон клиента и точку "Откуда"');
       return;
     }
 
-    const hasDestination = !!createForm.destinationLat && !!createForm.destinationLng;
-    const acceptanceLimitMinutes = Number(createForm.acceptanceLimitMinutes);
+    const hasDestination = !!form.destinationLat && !!form.destinationLng;
+    const acceptanceLimitMinutes = Number(form.acceptanceLimitMinutes);
     if (!Number.isInteger(acceptanceLimitMinutes) || acceptanceLimitMinutes < 1 || acceptanceLimitMinutes > 1440) {
       alert('Время на принятие должно быть целым числом от 1 до 1440 минут');
       return;
@@ -183,24 +185,24 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
       const createFn = httpsCallable(functions, 'adminCreateMarketplaceDelivery');
       const result: any = await createFn({
         adminId,
-        clientPhone: createForm.clientPhone,
-        comment: createForm.comment,
+        clientPhone: form.clientPhone,
+        comment: form.comment,
         // Optional: assign the order directly to a chosen courier. Empty => free order.
-        courierId: createForm.courierId || null,
+        courierId: form.courierId || null,
         // Delivery type the courier would pick when starting the meter.
-        deliveryType: createForm.deliveryType || 'default',
+        deliveryType: form.deliveryType || 'default',
         acceptanceLimitMinutes,
-        requiresRecipientCode: createForm.requiresRecipientCode,
-        requiresDeliveryPhoto: createForm.requiresDeliveryPhoto,
+        requiresRecipientCode: form.requiresRecipientCode,
+        requiresDeliveryPhoto: form.requiresDeliveryPhoto,
         pickup: {
-          address: createForm.pickupAddress,
-          latitude: Number(createForm.pickupLat),
-          longitude: Number(createForm.pickupLng),
+          address: form.pickupAddress,
+          latitude: Number(form.pickupLat),
+          longitude: Number(form.pickupLng),
         },
         destination: hasDestination ? {
-          address: createForm.destinationAddress,
-          latitude: Number(createForm.destinationLat),
-          longitude: Number(createForm.destinationLng),
+          address: form.destinationAddress,
+          latitude: Number(form.destinationLat),
+          longitude: Number(form.destinationLng),
         } : null,
       });
       if (result?.data?.smartDispatch) {
@@ -330,6 +332,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
             <AddressAutocomplete
               label="Адрес откуда"
               value={createForm.pickupAddress}
+              resetKey={addressRevision.pickup}
               onInputChange={(t) => handleAddressInputChange('pickup', t)}
               onSelect={(s) => applyAddressSuggestion('pickup', s)}
               recentDeliveries={recentDeliveries}
@@ -342,6 +345,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
             <AddressAutocomplete
               label="Адрес куда"
               value={createForm.destinationAddress}
+              resetKey={addressRevision.destination}
               onInputChange={(t) => handleAddressInputChange('destination', t)}
               onSelect={(s) => applyAddressSuggestion('destination', s)}
               recentDeliveries={recentDeliveries}

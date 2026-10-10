@@ -249,8 +249,9 @@ object AppModule {
     fun provideAuthRepository(
         @ApplicationContext context: Context,
         firestore: FirebaseFirestore,
+        functions: FirebaseFunctions,
         prefs: SharedPreferences
-    ): AuthRepository = AuthRepositoryImpl(context, firestore, prefs)
+    ): AuthRepository = AuthRepositoryImpl(context, firestore, functions, prefs)
 
     @Provides
     @Singleton

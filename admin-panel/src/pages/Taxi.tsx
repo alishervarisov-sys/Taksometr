@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
+import { ClientMarks, OrderAnnotationEditor, markStyle, phoneKey, useCrm } from '../components/Crm';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -57,6 +58,7 @@ const YELLOW_DARK = '#FFB300';
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const Taxi: React.FC<TaxiProps> = ({ adminId }) => {
+  const crm = useCrm();
   const [orders, setOrders]                   = useState<TaxiOrder[]>([]);
   const [activeTab, setActiveTab]             = useState<TabValue>('waiting');
   const [createOpen, setCreateOpen]           = useState(false);
@@ -291,9 +293,9 @@ const Taxi: React.FC<TaxiProps> = ({ adminId }) => {
               </TableRow>
             ) : (
               filteredOrders.map((order) => (
-                <TableRow key={order.id} hover>
+                <TableRow key={order.id} hover sx={markStyle(crm.orders[`taxi-${order.id}`]?.color || crm.profiles[phoneKey(order.customerPhone || '')]?.color)}>
                   <TableCell sx={{ fontWeight: 600 }}>#{order.orderNumber}</TableCell>
-                  <TableCell>{order.customerPhone}</TableCell>
+                  <TableCell>{order.customerPhone}<ClientMarks phone={order.customerPhone || ''} /></TableCell>
                   <TableCell sx={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {order.pickup}
                   </TableCell>
@@ -311,6 +313,7 @@ const Taxi: React.FC<TaxiProps> = ({ adminId }) => {
                   <TableCell>{fmt(order.createdAt, 'date')}</TableCell>
                   <TableCell>{fmt(order.createdAt, 'time')}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                    <OrderAnnotationEditor kind="taxi" orderId={order.id} status={order.status} />
                     {(order.status === 'waiting' || order.status === 'accepted') && (
                       <>
                         {order.status === 'accepted' && (

@@ -25,6 +25,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
 import java.util.Calendar
+import java.util.TimeZone
 import java.util.UUID
 import javax.inject.Inject
 
@@ -106,10 +107,10 @@ class ProfileViewModel @Inject constructor(
                 val completed = deliveries.filter { it.status == DeliveryStatus.COMPLETED }
 
                 val todayStart = startOfDay(System.currentTimeMillis())
-                val todayList = completed.filter { it.createdAt >= todayStart }
+                val todayList = completed.filter { (it.endTime ?: it.createdAt) >= todayStart }
 
                 val dailyStats = completed
-                    .groupBy { startOfDay(it.createdAt) }
+                    .groupBy { startOfDay(it.endTime ?: it.createdAt) }
                     .map { (dayStart, dayDeliveries) ->
                         DailyStat(
                             dayStartMillis = dayStart,
@@ -341,7 +342,7 @@ class ProfileViewModel @Inject constructor(
     }
 
     private fun startOfDay(millis: Long): Long {
-        return Calendar.getInstance().apply {
+        return Calendar.getInstance(TimeZone.getTimeZone("Asia/Dushanbe")).apply {
             timeInMillis = millis
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)

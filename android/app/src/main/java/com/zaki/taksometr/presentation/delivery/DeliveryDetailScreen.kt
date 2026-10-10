@@ -38,6 +38,7 @@ fun DeliveryDetailScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Детали доставки") },
+                actions = { state.delivery?.let { com.zaki.taksometr.presentation.components.DispatcherContactButton(it.id) } },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Назад")

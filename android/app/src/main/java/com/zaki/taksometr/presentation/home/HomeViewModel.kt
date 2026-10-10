@@ -24,6 +24,7 @@ import com.zaki.taksometr.util.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -154,7 +155,22 @@ class HomeViewModel @Inject constructor(
                         observeWinnerAnnouncement(user.id)
                     }
                 }
-                if (user != null) userLoaded = true
+                if (user != null) {
+                    if (!userLoaded && user.isOnShift && !user.isBlocked) {
+                        // Initialize tracking for existing couriers without inventing past hours.
+                        viewModelScope.launch {
+                            while (userId == user.id && _state.value.user?.isOnShift == true && !_state.value.isBlocked) {
+                                try {
+                                    com.google.firebase.functions.FirebaseFunctions.getInstance().getHttpsCallable("setCourierShift")
+                                        .call(mapOf("courierId" to user.id, "isOnShift" to true, "expectedFlag" to true)).await()
+                                    break
+                                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                                catch (_: Exception) { delay(30000) }
+                            }
+                        }
+                    }
+                    userLoaded = true
+                }
             }
         }
     }

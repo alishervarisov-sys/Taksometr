@@ -3,6 +3,7 @@ package com.zaki.taksometr.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.functions.FirebaseFunctions
 import com.zaki.taksometr.domain.model.AppVersionConfig
 import com.zaki.taksometr.domain.model.User
 import com.zaki.taksometr.domain.model.UserRole
@@ -22,6 +23,7 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val context: Context,
     private val firestore: FirebaseFirestore,
+    private val functions: FirebaseFunctions,
     private val prefs: SharedPreferences
 ) : AuthRepository {
 
@@ -82,6 +84,10 @@ class AuthRepositoryImpl @Inject constructor(
     }
 
     override suspend fun logout() {
+        // Closing a shift is best-effort; a failed call does not prevent local logout.
+        if (prefs.getString(Constants.PREF_USER_ROLE, "") == "COURIER") {
+            runCatching { kotlinx.coroutines.withTimeout(5000) { setOnShift(false) } }
+        }
         // Stop the continuous shift tracker so it doesn't keep running for a
         // logged-out session.
         ShiftTrackingService.stop(context)
@@ -221,10 +227,7 @@ class AuthRepositoryImpl @Inject constructor(
         val userId = prefs.getString(Constants.PREF_USER_ID, null)
             ?: return Resource.Error("Пользователь не найден")
         return try {
-            firestore.collection(Constants.COLLECTION_USERS)
-                .document(userId)
-                .update("isOnShift", isOnShift)
-                .await()
+            functions.getHttpsCallable("setCourierShift").call(mapOf("courierId" to userId, "isOnShift" to isOnShift)).await()
             prefs.edit().putBoolean(Constants.PREF_IS_ON_SHIFT, isOnShift).apply()
             Resource.Success(Unit)
         } catch (e: Exception) {

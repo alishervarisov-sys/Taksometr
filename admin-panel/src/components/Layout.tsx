@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AdminBalanceAlerts } from './BalanceRequests';
+import { useCrm } from './Crm';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, List, ListItem,
-  ListItemButton, ListItemIcon, ListItemText, IconButton, Divider
+  ListItemButton, ListItemIcon, ListItemText, IconButton, Divider, Badge, Button
 } from '@mui/material';
 import {
   Dashboard as DashboardIcon,
@@ -40,6 +41,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const crm = useCrm();
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
@@ -48,6 +50,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
     { text: 'Доставки', icon: <DeliveryIcon />, path: '/deliveries' },
     { text: 'Smart Dispatch', icon: <SmartDispatchIcon />, path: '/smart-dispatch' },
     { text: 'Клиенты', icon: <ClientsIcon />, path: '/clients' },
+    { text: 'Обращения курьеров', icon: <Badge badgeContent={crm.requests.length} color="error"><PeopleIcon /></Badge>, path: '/dispatcher-requests' },
     { text: 'Тарифы', icon: <TariffIcon />, path: '/tariffs' },
     { text: 'Комиссия', icon: <WalletIcon />, path: '/commission' },
     { text: 'Логины', icon: <KeyIcon />, path: '/credentials' },
@@ -136,6 +139,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
             {menuItems.find(i => i.path === location.pathname)?.text || 'ZaKi Admin'}
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
+          <Button onClick={() => navigate('/dispatcher-requests')} sx={{mr: 2}}><Badge badgeContent={crm.requests.length} color="error">Обращения</Badge></Button>
           <AdminBalanceAlerts />
         </Toolbar>
       </AppBar>

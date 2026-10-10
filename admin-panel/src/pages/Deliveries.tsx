@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { ClientMarks, OrderAnnotationEditor, markStyle, phoneKey, useCrm } from '../components/Crm';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Chip, TextField, InputAdornment, Dialog,
@@ -118,6 +120,18 @@ function estimatePickupEta(
 }
 
 const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
+  const crm = useCrm();
+  const location = useLocation();
+  useEffect(() => {
+    if (location.pathname !== '/deliveries') return;
+    const deliveryId = new URLSearchParams(location.search).get('deliveryId');
+    if (!deliveryId) return;
+    let cancelled = false;
+    getDoc(doc(db, 'deliveries', deliveryId)).then(snapshot => {
+      if (!cancelled && snapshot.exists()) { setSelectedDelivery({id: snapshot.id, ...snapshot.data()} as Delivery); setDetailOpen(true); }
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [location.pathname, location.search]);
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDelivery, setSelectedDelivery] = useState<Delivery | null>(null);
@@ -897,10 +911,10 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
             </TableHead>
             <TableBody>
               {filteredDeliveries.map((delivery) => (
-                <TableRow key={delivery.id} hover sx={{ cursor: 'pointer' }} onClick={() => handleRowClick(delivery)}>
+                <TableRow key={delivery.id} hover sx={{ cursor: 'pointer', ...markStyle(crm.orders[`delivery-${delivery.id}`]?.color || crm.profiles[phoneKey(delivery.clientPhone || '')]?.color) }} onClick={() => handleRowClick(delivery)}>
                   <TableCell>{formatDate(delivery.createdAt)}</TableCell>
                   <TableCell>{delivery.courierName}</TableCell>
-                  <TableCell>{delivery.clientPhone}</TableCell>
+                  <TableCell>{delivery.clientPhone}<ClientMarks phone={delivery.clientPhone || ''} /></TableCell>
                   <TableCell>{delivery.orderKind === 'MARKETPLACE' ? 'Админ заказ' : 'Обычный'}</TableCell>
                   <TableCell>{formatDistance(delivery.distanceMeters)}</TableCell>
                   <TableCell>{formatSpeed(delivery.distanceMeters, delivery.startTime, delivery.endTime)}</TableCell>
@@ -913,6 +927,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       {getStatusChip(delivery.status)}
+                      <OrderAnnotationEditor kind="delivery" orderId={delivery.id} status={delivery.status} />
                       {delivery.orderKind === 'MARKETPLACE' && (delivery.status === 'PENDING' || delivery.status === 'IN_PROGRESS') && (
                         <Button size="small" color="primary" variant="outlined" startIcon={<Edit />} onClick={(e) => { e.stopPropagation(); openEditDialog(delivery); }}>Изменить</Button>
                       )}
@@ -1142,6 +1157,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
         <DialogContent>
           {selectedDelivery && (
             <Box>
+              <OrderAnnotationEditor key={selectedDelivery.id} kind="delivery" orderId={selectedDelivery.id} status={selectedDelivery.status} />
               {isLoaded && (selectedDelivery.route?.length > 0 || liveCourierLocation) ? (
                 <Box sx={{ height: 300, borderRadius: 2, overflow: 'hidden', mb: 2 }}>
                   <GoogleMap

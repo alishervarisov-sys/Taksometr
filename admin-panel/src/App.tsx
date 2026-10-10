@@ -20,6 +20,8 @@ import Taxi from './pages/Taxi';
 import TaxiDrivers from './pages/TaxiDrivers';
 import AppVersions from './pages/AppVersions';
 import SmartDispatch from './pages/SmartDispatch';
+import DispatcherRequests from './pages/DispatcherRequests';
+import { CrmProvider } from './components/Crm';
 import Login from './pages/Login';
 import { BalanceRequestsProvider } from './components/BalanceRequests';
 import { disableAdminWebPush, notifyWindowsLogout } from './adminPush';
@@ -80,6 +82,7 @@ const cachedPages: CachedPage[] = [
   { path: '/deliveries', render: adminId => <Deliveries adminId={adminId} /> },
   { path: '/smart-dispatch', render: adminId => <SmartDispatch adminId={adminId} /> },
   { path: '/clients', render: adminId => <Clients adminId={adminId} /> },
+  { path: '/dispatcher-requests', render: adminId => <DispatcherRequests adminId={adminId} /> },
   { path: '/map', render: adminId => <MapView adminId={adminId} /> },
   { path: '/tracking', render: adminId => <Tracking adminId={adminId} /> },
   { path: '/statistics', render: adminId => <Statistics adminId={adminId} /> },
@@ -121,6 +124,7 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
 
   return (
     <BalanceRequestsProvider key={adminId} adminId={adminId}>
+    <CrmProvider key={adminId} adminId={adminId}>
     <Layout onLogout={onLogout} isSuperAdmin={isSuperAdmin}>
       {Array.from(pagesToRender).map(path => {
         const page = allowedPages.find(item => item.path === path);
@@ -132,6 +136,7 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
         );
       })}
     </Layout>
+    </CrmProvider>
     </BalanceRequestsProvider>
   );
 };

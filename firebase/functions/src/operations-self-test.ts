@@ -1,0 +1,26 @@
+import * as assert from "assert";
+import {clientPhoneKey, parseClientProfile} from "./operations-service";
+import {dayRange, deliveryTotals, shiftDuration} from "./shift-service";
+
+assert.strictEqual(clientPhoneKey("93 030 91 00"), "992930309100");
+assert.strictEqual(clientPhoneKey("+992 930309100"), "992930309100");
+for (const invalid of [null, "abc", "12345"]) assert.throws(() => clientPhoneKey(invalid));
+const profile = {phone: "930309100", name: "Клиент", color: "green", notes: "Заметка", tags: ["VIP", "VIP"], addresses: ["Адрес"], terms: "Звонок перед доставкой"};
+assert.deepStrictEqual(parseClientProfile(profile).tags, ["VIP"]);
+assert.throws(() => parseClientProfile({...profile, color: "#ffffff"}));
+assert.throws(() => parseClientProfile({...profile, notes: "a".repeat(5001)}));
+assert.throws(() => parseClientProfile({...profile, tags: [42]}));
+assert.throws(() => parseClientProfile({...profile, addresses: Array(21).fill("Адрес")}));
+assert.throws(() => dayRange("2026-02-30"));
+assert.throws(() => dayRange("10.10.2026"));
+const range = dayRange("2026-10-10");
+assert.strictEqual(range.start, Date.parse("2026-10-09T19:00:00Z"));
+assert.strictEqual(range.end - range.start, 86400000);
+const HOUR = 3600000;
+assert.strictEqual(shiftDuration([{startAt: range.start - HOUR, endAt: range.start + HOUR}], range.start, range.end, range.end), HOUR);
+assert.strictEqual(shiftDuration([{startAt: range.end - HOUR, endAt: range.end + HOUR}], range.start, range.end, range.end + HOUR), HOUR);
+assert.strictEqual(shiftDuration([{startAt: range.start, endAt: null}], range.start, range.end, range.start + HOUR), HOUR);
+assert.strictEqual(shiftDuration([{startAt: range.start, endAt: range.start + HOUR}, {startAt: range.start + HOUR / 2, endAt: range.start + HOUR * 2}], range.start, range.end, range.end), HOUR * 2);
+assert.strictEqual(shiftDuration([{startAt: range.end + HOUR, endAt: null}], range.start, range.end, range.end), 0);
+assert.deepStrictEqual(deliveryTotals([{status: "COMPLETED", cost: 10.25, commission: 1.03}, {status: "COMPLETED", cost: 0.1, commission: 0.01}, {status: "CANCELLED", cost: 100, commission: 10}]), {deliveryCount: 2, gross: 10.35, commission: 1.04, net: 9.31});
+console.log("Operations checks passed: phone normalization, profile validation, timezone, midnight shifts, overlap, open shifts and commission totals.");

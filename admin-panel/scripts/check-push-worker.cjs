@@ -56,5 +56,13 @@ async function push(listeners, message = payload) {
   assert.equal(opened[0], 'https://panel.test/commission?requestId=request-1');
   listener.notificationclick({ notification: { close() {}, data: { url: 'https://other.test' } } });
   assert.equal(opened.length, 1, 'Notification links cannot leave the panel origin');
+  session = { adminId: 'admin' };
+  await push(startWorker(), { data: { ...payload.data, type: 'DISPATCHER_REQUEST' } });
+  assert.equal(shown.length, 3, 'Dispatcher requests must display with no tabs');
+  assert.equal(shown[2][1].data.url, '/dispatcher-requests');
+  assert.equal(shown[2][1].tag, 'dispatcher-request-1');
+  session = { adminId: 'different-admin' };
+  await push(startWorker(), { data: { ...payload.data, type: 'DISPATCHER_REQUEST' } });
+  assert.equal(shown.length, 3, 'Dispatcher requests remain isolated to their administrator');
   console.log('Web Push checks passed: worker restart, closed tabs, unrelated visible page, account isolation, malformed payload and click navigation.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

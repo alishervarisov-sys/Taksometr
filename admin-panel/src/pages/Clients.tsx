@@ -4,12 +4,13 @@ import {
   TableHead, TableRow, Chip, TextField, InputAdornment, Dialog,
   DialogTitle, DialogContent, DialogActions, Button, Grid, Divider,
   Stack, CircularProgress, Avatar, MenuItem, FormControl, InputLabel, Select,
-  SelectChangeEvent,
+  SelectChangeEvent, Alert,
 } from '@mui/material';
 import { Search, Person as PersonIcon, LocalShipping as DeliveryIcon, LocalTaxi as TaxiIcon, Refresh as RefreshIcon } from '@mui/icons-material';
 import { GoogleMap, useJsApiLoader, PolylineF, MarkerF } from '@react-google-maps/api';
 import { GOOGLE_MAPS_API_KEY } from '../firebase';
 import { refreshCachedCollection, subscribeCachedCollection } from '../data/collectionCache';
+import { ClientProfileEditor, ClientMarks, OrderAnnotationEditor, markStyle, phoneKey, useCrm } from '../components/Crm';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -127,6 +128,7 @@ const mapTaxiDoc = (id: string, data: any): TaxiHistoryOrder => {
 
 const Clients: React.FC<ClientsProps> = ({ adminId }) => {
   void adminId;
+  const crm = useCrm();
   const [allDeliveryOrders, setAllDeliveryOrders] = useState<DeliveryOrder[]>([]);
   const [allTaxiOrders, setAllTaxiOrders] = useState<TaxiHistoryOrder[]>([]);
   const [nameByPhone, setNameByPhone] = useState<Map<string, string>>(new Map());
@@ -169,7 +171,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
     const unsubscribeUsers = subscribeCachedCollection<any>('users', (documents, status) => {
       const names = new Map<string, string>();
       documents.forEach(item => {
-        if (item.data.phone) names.set(String(item.data.phone), String(item.data.name || ''));
+        if (item.data.phone) names.set(phoneKey(String(item.data.phone)), String(item.data.name || ''));
       });
       setNameByPhone(names);
       ready.users = !status.loading;
@@ -211,7 +213,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
       if (!c) {
         c = {
           phone,
-          name: nameByPhone.get(phone) || '',
+          name: crm.profiles[phone]?.name || nameByPhone.get(phone) || '',
           totalOrders: 0,
           deliveryOrders: 0,
           taxiOrders: 0,
@@ -235,7 +237,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
       if (sourceFilter === 'courier' && admin) return;
       if (sourceFilter === 'admin' && !admin) return;
       if (sourceFilter === 'taxi') return;
-      const c = ensure(o.clientPhone);
+      const c = ensure(phoneKey(o.clientPhone));
       c.orders.push(o);
       c.deliveryOrders += 1;
       if (admin) c.adminOrders += 1; else c.courierOrders += 1;
@@ -250,7 +252,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
       if (!o.clientPhone) return;
       if (!inRange(o.createdAt || 0)) return;
       if (sourceFilter === 'courier' || sourceFilter === 'admin') return;
-      const c = ensure(o.clientPhone);
+      const c = ensure(phoneKey(o.clientPhone));
       c.orders.push(o);
       c.taxiOrders += 1;
       c.totalOrders += 1;
@@ -266,15 +268,17 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
     // Sort clients by number of orders desc
     list.sort((a, b) => b.totalOrders - a.totalOrders || b.lastOrderAt - a.lastOrderAt);
     return list;
-  }, [allDeliveryOrders, allTaxiOrders, nameByPhone, dateFrom, dateTo, sourceFilter]);
+  }, [allDeliveryOrders, allTaxiOrders, nameByPhone, dateFrom, dateTo, sourceFilter, crm.profiles]);
 
   const filteredClients = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return clients;
     return clients.filter(c =>
-      c.phone.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+      c.phone.toLowerCase().includes(q) || c.name.toLowerCase().includes(q) || (crm.profiles[c.phone]?.tags || []).some(tag => tag.toLowerCase().includes(q))
     );
-  }, [clients, searchQuery]);
+  }, [clients, searchQuery, crm.profiles]);
+
+  const currentClient = clients.find(client => client.phone === selectedClient?.phone) || selectedClient;
 
   const hasDateFilter = dateFrom !== '' || dateTo !== '';
 
@@ -311,7 +315,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
           {syncing ? 'Синхронизация...' : 'Обновить'}
         </Button>
       </Box>
-
+      {crm.error && <Alert severity="error" sx={{mb: 2}} action={<Button onClick={() => void crm.refresh()}>Повторить</Button>}>{crm.error}</Alert>}
       <Grid container spacing={2} sx={{ mb: 3 }}>
         <Grid item xs={6} md={3}>
           <Card sx={{ p: 2 }}>
@@ -385,7 +389,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
 
       <TextField
         fullWidth
-        placeholder="Поиск по номеру телефона или имени"
+        placeholder="Поиск по телефону, имени или тегу"
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
         sx={{ mb: 2 }}
@@ -417,12 +421,13 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
               </TableHead>
               <TableBody>
                 {filteredClients.map((client) => (
-                  <TableRow key={client.phone} hover sx={{ cursor: 'pointer' }} onClick={() => openClient(client)}>
+                  <TableRow key={client.phone} hover sx={{ cursor: 'pointer', ...markStyle(crm.profiles[client.phone]?.color) }} onClick={() => openClient(client)}>
                     <TableCell>
                       <Stack direction="row" spacing={1.5} alignItems="center">
                         <Avatar sx={{ bgcolor: 'primary.light', width: 34, height: 34 }}><PersonIcon fontSize="small" /></Avatar>
                         <Typography fontWeight={600}>{client.name || 'Без имени'}</Typography>
                       </Stack>
+                      <ClientMarks phone={client.phone} />
                     </TableCell>
                     <TableCell>{client.phone}</TableCell>
                     <TableCell align="center"><Chip label={client.totalOrders} color="primary" size="small" /></TableCell>
@@ -452,7 +457,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
           <Stack direction="row" spacing={1.5} alignItems="center">
             <Avatar sx={{ bgcolor: 'primary.main' }}><PersonIcon /></Avatar>
             <Box>
-              <Typography fontWeight={700}>{selectedClient?.name || 'Без имени'}</Typography>
+              <Typography fontWeight={700}>{currentClient?.name || 'Без имени'}</Typography>
               <Typography variant="body2" color="text.secondary">{selectedClient?.phone}</Typography>
             </Box>
           </Stack>
@@ -460,6 +465,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
         <DialogContent dividers>
           {selectedClient && (
             <Box>
+              <ClientProfileEditor key={selectedClient.phone} phone={selectedClient.phone} />
               <Grid container spacing={2} sx={{ mb: 2 }}>
                 <Grid item xs={6} md={3}><Typography variant="body2" color="text.secondary">Всего заказов</Typography><Typography fontWeight={700}>{selectedClient.totalOrders}</Typography></Grid>
                 <Grid item xs={6} md={3}><Typography variant="body2" color="text.secondary">Завершено</Typography><Typography fontWeight={700}>{selectedClient.completedOrders}</Typography></Grid>
@@ -484,8 +490,8 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {selectedClient.orders.map((o) => (
-                      <TableRow key={`${o.kind}-${o.id}`} hover>
+                    {(currentClient?.orders || []).map((o) => (
+                      <TableRow key={`${o.kind}-${o.id}`} hover sx={markStyle(crm.orders[`${o.kind}-${o.id}`]?.color)}>
                         <TableCell style={{ whiteSpace: 'nowrap' }}>{formatDate(o.createdAt)}</TableCell>
                         <TableCell>
                           {o.kind === 'delivery'
@@ -506,6 +512,7 @@ const Clients: React.FC<ClientsProps> = ({ adminId }) => {
                           {o.kind === 'delivery' && o.route && o.route.length > 0 && (
                             <Button size="small" onClick={() => openRoute(o)}>Маршрут</Button>
                           )}
+                          <OrderAnnotationEditor kind={o.kind} orderId={o.id} status={o.status} />
                         </TableCell>
                       </TableRow>
                     ))}
