@@ -43,6 +43,7 @@ android/.gradle-codex/
 
 # Windows compiled builds
 windows/publish-onefile/
+windows/release/
 
 # Build artifacts
 *.apk

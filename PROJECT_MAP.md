@@ -238,10 +238,13 @@ Orders requiring proof cannot be completed offline; ordinary orders retain their
 existing offline completion queue. See `android/DELIVERY_CONFIRMATION_CHECKLIST.md`
 for device checks. On 2026-10-03 the nine affected Functions, Firestore rules and
 web admin were deployed to `auva-70253` / `https://zakitaksometr.web.app`.
-Android release 1.10.7 (versionCode 29) was built successfully at
-`android/app/build/outputs/apk/release/app-release-unsigned.apk`; signing and APK
-distribution are pending the existing keystore credentials. Do not enable proof
-requirements for couriers until they have installed a signed updated build.
+Android release 1.10.9 (versionCode 31) was built and signed on 2026-10-10 at
+`ZaKi-Taksometr-v1.10.9-release-SIGNED.apk`. Its signer certificate matches the
+existing signed 1.10.8 APK (SHA-256
+`406a5c0a9fd5df9d84d4befde7bb7a777b07de6a16ee6f1684a29db91fb9adf4`).
+The existing installation uses the local Android Debug certificate; it was
+retained for update compatibility. Do not replace it when updating installed
+copies. Proof requirements still need the updated app installed on each device.
 Real-device camera and SMS delivery checks remain outstanding. Keep local signing
 credentials in the ignored `android/keystore.properties`, never in Git or chat.
 
@@ -285,7 +288,16 @@ the Telegram poller; `taxiDrivers.ts` owns approve/reject/block/broadcast/create
 
 ### Main Firestore contract
 
-Operations additions (2026-10-10, local implementation; not deployed):
+Operations additions (2026-10-10): Functions and Firestore rules/indexes deployed
+to `auva-70253`; all three new composite indexes verified `READY`.
+Admin Hosting at `https://zakitaksometr.web.app` uses bundle `index-C4ZW82Gi.js`.
+Android 1.10.9 and Windows 1.3.1 include the same current panel build.
+Release downloads:
+`https://zakitaksometr.web.app/downloads/ZaKi-Taksometr-v1.10.9-release-SIGNED.apk`,
+stable APK link `https://zakitaksometr.web.app/downloads/ZaKi-Taksometr-latest.apk`,
+and `https://zakitaksometr.web.app/downloads/ZaKi-Admin-Windows-Setup-1.3.1.exe`.
+Mandatory upgrade settings were not changed. Real-device delivery/FCM checks
+remain in `android/OPERATIONS_CHECKLIST.md`.
 `functions/src/operations-service.ts` owns `getAdminCrmData`, `saveClientProfile`,
 `saveOrderAnnotation`, `createDispatcherRequest`, `getDispatcherRequests`,
 `getCourierDispatcherRequests` and `resolveDispatcherRequest`.
@@ -362,7 +374,7 @@ Windows source is `windows/ZaKi.Dispatcher/`:
 - `installer/ZaKi-Admin-Windows.iss`: Windows installer definition
 - `build-installer.ps1`: publishes the app and produces the installer
 
-Version 1.3.0 keeps running in the tray when its main window is closed. Tray
+Version 1.3.1 keeps running in the tray when its main window is closed. Tray
 actions open the panel/requests, test Windows notifications, or exit fully.
 The installer offers background startup (`--background`) at Windows login.
 WebView2 receives `window.zakiDesktopNotifications`; native notification clicks
@@ -370,10 +382,13 @@ open `/commission?requestId=...`. Web/native logout stops monitoring and clears
 that administrator's notification history. Delivery uses native polling, not
 FCM Web Push, and requires the background process and an internet connection.
 The release script builds current web sources before embedding `webadmin.zip`.
-Windows 1.3.0 installer output is
-`windows/release/installer/ZaKi-Admin-Windows-Setup-1.3.0.exe`; the published copy
-is `firebase/hosting/downloads/ZaKi-Admin-Windows-Setup-1.3.0.exe`, served at
-`https://zakitaksometr.web.app/downloads/ZaKi-Admin-Windows-Setup-1.3.0.exe`.
+Windows 1.3.1 installer output is
+`windows/release/installer/ZaKi-Admin-Windows-Setup-1.3.1.exe`; the distribution copy
+is `firebase/hosting/downloads/ZaKi-Admin-Windows-Setup-1.3.1.exe`.
+It embeds the CRM and dispatcher requests panel. Package extraction, SQLite,
+notification display/history and notification action checks passed. Background
+Windows toasts still monitor balance requests only. The 1.3.0 download is kept
+for compatibility with existing links.
 Web staging output stays in `windows/release/webadmin-<version>/`, keeping the
 installer download out of the embedded archive. A web rebuild empties Hosting;
 copy release downloads back into Hosting before deploying a later web version.

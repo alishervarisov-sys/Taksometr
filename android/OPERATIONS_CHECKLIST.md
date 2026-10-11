@@ -1,7 +1,15 @@
 # CRM, shift summaries and dispatcher contact
 
-These changes are local until Functions, Firestore rules/indexes, admin Hosting
-and the updated Android app have been released. Keep the existing auth model.
+Released on 2026-10-10: Functions, Firestore rules/indexes, admin Hosting,
+Android 1.10.9 (versionCode 31), and Windows 1.3.1. Install the updated APK on
+each courier device to use the new courier screens. Keep the existing auth model.
+
+Android: https://zakitaksometr.web.app/downloads/ZaKi-Taksometr-v1.10.9-release-SIGNED.apk
+Windows: https://zakitaksometr.web.app/downloads/ZaKi-Admin-Windows-Setup-1.3.1.exe
+
+The Android signer matches the existing 1.10.8 APK; install over it without
+uninstalling. Deployment and build checks passed; the device flows below still
+need a real-device check. Release does not enable mandatory upgrades.
 
 ## Admin
 

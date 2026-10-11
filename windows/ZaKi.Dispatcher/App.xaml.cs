@@ -148,7 +148,7 @@ public partial class App : Application
         _tray = new System.Windows.Forms.NotifyIcon
         {
             Icon = (System.Drawing.Icon)sourceIcon.Clone(),
-            Text = "ZaKi Admin 1.3.0 — уведомления о пополнении",
+            Text = "ZaKi Admin 1.3.1 — уведомления о пополнении",
             Visible = true,
             ContextMenuStrip = menu
         };

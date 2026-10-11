@@ -18,7 +18,7 @@ self.addEventListener('notificationclick', event => {
 self.addEventListener('push', event => {
   let payload;
   try { payload = event.data?.json(); } catch { return; }
-  if (payload?.data?.type !== 'BALANCE_TOP_UP_REQUEST') return;
+  if (!['BALANCE_TOP_UP_REQUEST', 'DISPATCHER_REQUEST'].includes(payload?.data?.type)) return;
   // Keep the worker alive through the cache read and notification display.
   // The Firebase SDK forwards to ANY visible same-origin page instead; a
   // tracking/login tab without onMessage would silently consume that push.
@@ -26,9 +26,10 @@ self.addEventListener('push', event => {
     const session = await (await caches.open('zaki-admin-push-session')).match('/admin-push-session');
     const current = session ? await session.json() : null;
     if (!current?.adminId || current.adminId !== payload.data.adminId) return;
+    const dispatcher = payload.data.type === 'DISPATCHER_REQUEST';
     await self.registration.showNotification(payload.data.title, {
-      body: payload.data.body, tag: `topup-${payload.data.requestId}`,
-      data: { url: `/commission?requestId=${encodeURIComponent(payload.data.requestId)}` },
+      body: payload.data.body, tag: `${dispatcher ? 'dispatcher' : 'topup'}-${payload.data.requestId}`,
+      data: { url: dispatcher ? '/dispatcher-requests' : `/commission?requestId=${encodeURIComponent(payload.data.requestId)}` },
       actions: [{ action: 'review', title: 'Открыть заявку' }],
     });
     // Preserve the Firebase window SDK's onMessage contract for live refresh.
