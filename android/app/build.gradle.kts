@@ -16,8 +16,8 @@ android {
         applicationId = "com.zaki.taksometr"
         minSdk = 26
         targetSdk = 34
-        versionCode = 31
-        versionName = "1.10.9"
+        versionCode = 33
+        versionName = "1.10.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

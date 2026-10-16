@@ -19,12 +19,18 @@ export async function reserveCourierWork(
   excludeDeliveryId?: string
 ): Promise<void> {
   const lockRef = db.collection("courierWorkLocks").doc(courierId);
-  await transaction.get(lockRef);
+  const lock = await transaction.get(lockRef);
   const activeDeliveries = await transaction.get(db.collection("deliveries")
     .where("courierId", "==", courierId)
     .where("status", "==", "IN_PROGRESS"));
   const activeCount = activeDeliveries.docs.filter(doc => doc.id !== excludeDeliveryId).length;
-  if (kind === "CHAIN" ? activeCount > 0 : activeCount >= MAX_CONCURRENT_DELIVERIES) {
+  const ownOffer = !!excludeDeliveryId && lock.get("dispatchOfferDeliveryId") === excludeDeliveryId;
+  const liveOffer = Number(lock.get("dispatchOfferExpiresAt") || 0) > Date.now();
+  const reservedSlots = !ownOffer && liveOffer ? 1 : 0;
+  const offerCapacity = Number(lock.get("dispatchOfferCapacity"));
+  const capacity = liveOffer && Number.isFinite(offerCapacity) && offerCapacity >= 1
+    ? Math.min(MAX_CONCURRENT_DELIVERIES, offerCapacity) : MAX_CONCURRENT_DELIVERIES;
+  if (kind === "CHAIN" ? activeCount + reservedSlots > 0 : activeCount + reservedSlots >= capacity) {
     throw new https.HttpsError("already-exists", kind === "CHAIN"
       ? "Courier already has an active delivery"
       : "Courier already has the maximum number of active deliveries");
@@ -35,5 +41,7 @@ export async function reserveCourierWork(
   if (!activeChains.empty) {
     throw new https.HttpsError("already-exists", "Courier already has an active chain");
   }
-  transaction.set(lockRef, {revision: FieldValue.increment(1)}, {merge: true});
+  transaction.set(lockRef, {revision: FieldValue.increment(1), ...(ownOffer ? {
+    dispatchOfferDeliveryId: null, dispatchOfferId: null, dispatchOfferExpiresAt: null, dispatchOfferCapacity: null,
+  } : {})}, {merge: true});
 }

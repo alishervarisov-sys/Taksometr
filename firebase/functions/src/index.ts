@@ -1,8 +1,10 @@
 ﻿import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
 import * as crypto from "crypto";
+import {getFunctions} from "firebase-admin/functions";
 import {loadDispatchConfig, saveDispatchConfig} from "./dispatch/config-service";
-import {dispatchBatch, dispatchOrder, expireOutstandingOffers, reassignOrder} from "./dispatch/dispatch-service";
+import {dispatchBatch, dispatchOrder, expireOutstandingOffers, reassignOrder, releaseOfferReservation, searchableOrder} from "./dispatch/dispatch-service";
+import {expireOfferTask, offerExpiryTask} from "./dispatch/offer-expiry-service";
 import {distanceMeters, toH3Cell} from "./dispatch/h3-service";
 import {validLocation} from "./dispatch/hard-constraints";
 import {applyGoogleRoadMetrics} from "./dispatch/routes-api-service";
@@ -418,6 +420,32 @@ export const syncCourierDispatchH3 = functions.firestore.document("users/{courie
     console.log(`[DISPATCH] Updated H3 cell for courier ${context.params.courierId}`);
     return null;
   });
+
+// Durable Firestore delivery retries enqueue failures; Cloud Tasks handles each
+// deadline independently of the courier app and the minute-level safety sweep.
+export const syncSmartDispatchOffer = functions.runWith({failurePolicy: true})
+  .firestore.document("deliveries/{deliveryId}").onWrite(async (change, context) => {
+    const before = change.before.data();
+    const after = change.after.data();
+    const previous = offerExpiryTask(context.params.deliveryId, before);
+    const current = offerExpiryTask(context.params.deliveryId, after);
+    if (previous && previous.offerId !== current?.offerId) {
+      await releaseOfferReservation(db, previous.deliveryId, previous.courierId, previous.offerId);
+    }
+    if (current && (current.offerId !== previous?.offerId || current.expiresAt !== previous?.expiresAt)) {
+      await getFunctions().taskQueue("expireSmartDispatchOffer").enqueue(current, {
+        scheduleTime: new Date(Math.max(Date.now(), current.expiresAt)), dispatchDeadlineSeconds: 120,
+      });
+    }
+    if (searchableOrder(after) && (!searchableOrder(before) || before?.dispatchState !== after?.dispatchState)) {
+      await dispatchOrder(db, context.params.deliveryId, notifySmartDispatchOffer);
+    }
+  });
+
+export const expireSmartDispatchOffer = functions.tasks.taskQueue({
+  retryConfig: {maxAttempts: 10, minBackoffSeconds: 1, maxBackoffSeconds: 30},
+  rateLimits: {maxConcurrentDispatches: 20},
+}).onDispatch(async data => { await expireOfferTask(db, data, notifySmartDispatchOffer); });
 
 // ============ PROGRESSIVE DAILY COMMISSION LADDER ============
 /**
@@ -1893,7 +1921,7 @@ export const acceptMarketplaceDelivery = functions.https.onCall(async (data, con
       if (deliveryData.offerCourierId !== courierId) {
         throw new functions.https.HttpsError("permission-denied", "This offer belongs to another courier");
       }
-      if (Number(deliveryData.offerExpiresAt || 0) < Date.now()) {
+      if (Number(deliveryData.offerExpiresAt || 0) <= Date.now()) {
         throw new functions.https.HttpsError("deadline-exceeded", "This offer has expired");
       }
     }
@@ -1918,14 +1946,18 @@ export const acceptMarketplaceDelivery = functions.https.onCall(async (data, con
     }
 
     const courierBalance = courierData.balance || 0;
-    if (courierBalance < 5) {
+    if (!Number.isFinite(courierBalance) || courierBalance < 5) {
       throw new functions.https.HttpsError(
         "failed-precondition",
         "Недостаточно средств на балансе. Минимум 5 сомони."
       );
     }
 
-    await reserveCourierWork(db, transaction, courierId);
+    if (deliveryData.dispatchState === "OFFERED" && (courierData.role !== "COURIER" || courierData.isOnShift === false ||
+        courierData.isActive === false || courierData.dispatchAvailable === false)) {
+      throw new functions.https.HttpsError("failed-precondition", "Courier is unavailable");
+    }
+    await reserveCourierWork(db, transaction, courierId, "DELIVERY", deliveryId);
 
     const acceptedAt = Date.now();
     const createdAt = Number(deliveryData.createdAt || acceptedAt);
@@ -2021,9 +2053,12 @@ export const updateSmartDispatchConfig = functions.https.onCall(async (data) => 
   return saveDispatchConfig(db, data?.config || {}, data.adminId);
 });
 
-/** Scheduler is authoritative for timeouts even while a courier app is closed. */
+/** Safety sweep for legacy offers, queue outages and interrupted searches. */
 export const expireSmartDispatchOffers = functions.pubsub.schedule("every 1 minutes").onRun(async () => {
   const count = await expireOutstandingOffers(db, notifySmartDispatchOffer);
+  const pending = await db.collection("deliveries").where("status", "==", "PENDING")
+    .where("dispatchState", "in", ["AUTO_ASSIGNMENT_PENDING", "REASSIGNING"]).get();
+  await Promise.all(pending.docs.map(doc => dispatchOrder(db, doc.id, notifySmartDispatchOffer)));
   if (count) console.log(`[DISPATCH] Expired ${count} outstanding offers`);
   return null;
 });
@@ -2081,7 +2116,7 @@ export const adminAssignOrderToCourier = functions.https.onCall(async (data, con
       throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
     }
 
-    await reserveCourierWork(db, transaction, courierId);
+    await reserveCourierWork(db, transaction, courierId, "DELIVERY", deliveryId);
 
     const acceptedAt = Date.now();
     const createdAt = Number(deliveryData.createdAt || acceptedAt);

@@ -129,6 +129,8 @@ before relying on the older delivery-chain documentation.
 - Accepted courier orders: `presentation/home/AcceptedOrderCard.kt`; Home shows
   each active delivery above new offers. Opening a paused order uses the existing
   meter handoff before navigation; Home refreshes the current selection on resume.
+  The active-delivery screen no longer shows a second-order resume banner;
+  accepted-order cards hide the destination row when no address or map point is set.
   New offers remain visible at capacity, with acceptance disabled and a completion hint.
 
 Important values in `Constants.kt`: delivery location every 3 seconds, shift
@@ -221,6 +223,58 @@ Function groups in `index.ts` include delivery lifecycle and marketplace,
 courier/admin management, tariff/statistics, commission/balance/transactions,
 notifications/location requests, delivery chains, Telegram reports, monthly
 winner, Motorol integration, app-version enforcement, and admin sync triggers.
+
+Smart Dispatch lives in `functions/src/dispatch/`. Candidate search and the final
+offer transaction exclude balances below 5 somoni, active chains, full capacity
+and couriers with a live offer reservation. Road ETA covers all candidates in
+chunks of 100 with `TRAFFIC_AWARE`; any incomplete/failed matrix falls back for
+the entire search, so road metrics never compete with straight-line estimates.
+Confirmed missing routes and road distances over the configured limit are excluded.
+`courierWorkLocks` stores one expiring offer token per courier and reserves a
+delivery slot across all admission endpoints. Repeated searches/fallbacks cannot
+replace an outstanding offer or an accepted order. `offer-expiry-service.ts`
+ignores duplicate/stale tasks and checks the actual deadline before reassignment.
+`syncSmartDispatchOffer` durably enqueues `expireSmartDispatchOffer` Cloud Tasks
+at each offer deadline, releases ended offers and resumes interrupted searches.
+`expireSmartDispatchOffers` remains the minute-level safety sweep.
+Deploy the updated admission/dispatch Functions plus the new Firestore trigger
+and task function together. The runtime service account needs Cloud Tasks enqueue,
+service-account use and task-function invoke permissions; see
+`https://firebase.google.com/docs/functions/task-functions#iam_permissions`.
+Configure `GOOGLE_ROUTES_API_KEY` with Routes API access for road/traffic ETA.
+Without it, dispatch explicitly uses the existing geographic fallback. These
+changes were deployed on 2026-10-16: the eleven affected admission/dispatch
+Functions plus `syncSmartDispatchOffer` and `expireSmartDispatchOffer` are active.
+Cloud Tasks is enabled and its queue is RUNNING. A no-op task for a confirmed
+nonexistent order completed with HTTP 204 and was removed; no order, SMS or push
+was created. Existing runtime permissions already cover enqueue, actAs and invoke;
+no IAM policy changes were needed. A production traffic-aware Routes request
+returned a valid road route. `settings/smartDispatch.enabled` remains false,
+preserving the administrator's existing switch; the timeout remains 20 seconds.
+Real courier-device FCM delivery still needs device verification.
+
+The 2026-10-16 release uses web bundle `index-w_y6-NGs.js`, also embedded in
+Android 1.10.11 (versionCode 33) and Windows 1.3.2. Android's package remains
+`com.zaki.taksometr`; its verified signer SHA-256 matches 1.10.9:
+`406a5c0a9fd5df9d84d4befde7bb7a777b07de6a16ee6f1684a29db91fb9adf4`.
+The retained existing Android Debug key was used; no replacement key was generated.
+Android tests/release build and Windows package extraction/SQLite checks passed.
+The APK's embedded web bundle matches the staged web bundle by SHA-256.
+Android 1.10.11 removes the other-order resume banner inside a delivery and hides
+an unset destination in accepted-order cards. All 24 Android JVM tests and the
+release build passed; its signer matches 1.10.10 (versionCode 32), supporting
+an in-place update. The signed APK was published to Hosting on 2026-10-16.
+Downloads are `/downloads/ZaKi-Taksometr-v1.10.11-release-SIGNED.apk`, the updated
+`/downloads/ZaKi-Taksometr-latest.apk`, and
+`/downloads/ZaKi-Admin-Windows-Setup-1.3.2.exe` on `https://zakitaksometr.web.app`.
+Previous download files remain available. Mandatory-upgrade settings were not
+changed, and no connected Android device was available for an installation test.
+Published HTML, JS, versioned APK, stable APK and Windows installer passed full
+SHA-256 comparison against local release files. APK SHA-256 is
+`93e859b6d5f0e1b57810985e29871fa577465a67c844bd7129c85ba6da719db4`;
+Windows installer SHA-256 is
+`8e7642fb431fec65addf18933e7e09adbd90ca50347a81dc320a58603a177155`.
+Local build/deploy logs and verification reports live in ignored `.release/`.
 
 `functions/src/courier-capacity.ts` serializes delivery/chain admissions through
 server-only `courierWorkLocks/{courierId}` documents. Creating, accepting,
@@ -392,7 +446,7 @@ Windows source is `windows/ZaKi.Dispatcher/`:
 - `installer/ZaKi-Admin-Windows.iss`: Windows installer definition
 - `build-installer.ps1`: publishes the app and produces the installer
 
-Version 1.3.1 keeps running in the tray when its main window is closed. Tray
+Version 1.3.2 keeps running in the tray when its main window is closed. Tray
 actions open the panel/requests, test Windows notifications, or exit fully.
 The installer offers background startup (`--background`) at Windows login.
 WebView2 receives `window.zakiDesktopNotifications`; native notification clicks
@@ -400,10 +454,11 @@ open `/commission?requestId=...`. Web/native logout stops monitoring and clears
 that administrator's notification history. Delivery uses native polling, not
 FCM Web Push, and requires the background process and an internet connection.
 The release script builds current web sources before embedding `webadmin.zip`.
-Windows 1.3.1 installer output is
-`windows/release/installer/ZaKi-Admin-Windows-Setup-1.3.1.exe`; the distribution copy
-is `firebase/hosting/downloads/ZaKi-Admin-Windows-Setup-1.3.1.exe`.
-It embeds the CRM and dispatcher requests panel. Package extraction, SQLite,
+Windows 1.3.2 installer output is
+`windows/release/installer/ZaKi-Admin-Windows-Setup-1.3.2.exe`; the distribution copy
+is `firebase/hosting/downloads/ZaKi-Admin-Windows-Setup-1.3.2.exe`.
+It embeds the CRM, dispatcher requests and current Smart Dispatch panel. The tray
+version comes from the assembly version. Package extraction, SQLite,
 notification display/history and notification action checks passed. Background
 Windows toasts still monitor balance requests only. The 1.3.0 download is kept
 for compatibility with existing links.
@@ -416,6 +471,15 @@ Ignore `bin/`, `obj/`, `publish-onefile/`, `release/`, packaged EXEs/ZIPs, and
 
 `macos/` is a small Electron packaging wrapper (`main.js`, `package.json`,
 `build-macos.sh`), not another source implementation of the business logic.
+Version 1.0.1 and `.github/workflows/build-macos.yml` now build the admin panel
+from source before packaging, smoke-test the app and upload DMG checksums.
+The four-file release snapshot is on `release/smart-dispatch-2026-10-16`, based
+on published `origin/main` without exporting other local commits. GitHub run
+`38852229912` could not start because the owner's account is locked due to a
+billing issue; no new DMG was built or published. Resume that workflow after the
+account issue is resolved, or run `macos/build-macos.sh` on a Mac. Before retrying
+CI, refresh the branch with current admin sources: the reviewed four-file snapshot
+does not export other local commits, including newer CRM/autocomplete changes.
 
 ## 7. Verification commands
 
@@ -474,6 +538,14 @@ checks actual Firestore rules: direct ownership/status/offer changes and forged
 creation are denied, while Android route/meter updates remain allowed. The test
 requires the isolated `demo-zaki-acceptance` emulator and disables external SMS
 and integrations; fixtures have no FCM tokens or courier GPS locations.
+
+`npm run test:dispatch` checks assignment algorithms, balance/chain/reservation
+eligibility and mocked road matrices (all candidates, chunking, traffic request,
+partial failures and unreachable routes). `npm run test:dispatch:emulator` uses
+only `demo-zaki-dispatch` to verify competing searches/orders, reserved capacity,
+acceptance, expiry/retry/decline races, eligibility rechecks and actual rules for
+private locks and offer tokens. External SMS, push and Routes calls are disabled.
+Queue transport/IAM and real-device push timing still need post-deploy checks.
 
 Balance workflow verification (same Cloud Functions directory):
 `npm run test:balance` covers competing approvals, duplicate retries, no credit

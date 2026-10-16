@@ -265,59 +265,6 @@ fun ActiveDeliveryScreen(
                     .heightIn(max = maxCardsHeight)
                     .verticalScroll(rememberScrollState())
             ) {
-            // Paused order (the other active order) — tap to resume its meter.
-            state.pausedDelivery?.let { paused ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(top = 12.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = AccentOrange.copy(alpha = 0.12f)),
-                    border = BorderStroke(1.dp, AccentOrange)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.PauseCircle,
-                            contentDescription = null,
-                            tint = AccentOrange,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${str(Strings.pausedOrder)} · ${str(Strings.onPause)}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = AccentOrange
-                            )
-                            if (paused.clientPhone.isNotBlank()) {
-                                Text(
-                                    text = paused.clientPhone,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                                )
-                            }
-                        }
-                        Button(
-                            onClick = { viewModel.switchTo(paused.id) },
-                            enabled = !state.isSwitching,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentOrange)
-                        ) {
-                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(str(Strings.resumeOrder))
-                        }
-                    }
-                }
-            }
-
             // New order offer — accept as a second (concurrent) order.
             if (state.canAcceptMore) {
                 state.pendingOrder?.let { pending ->

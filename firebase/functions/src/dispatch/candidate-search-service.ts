@@ -26,17 +26,22 @@ export async function findCandidates(
   const indexedDocs = indexed.flatMap(snapshot => snapshot.docs);
   const docs = indexedDocs.length >= config.minimumCandidates ? indexedDocs :
     (await db.collection("users").where("role", "==", "COURIER").get()).docs;
-  const activeCounts = await Promise.all(docs.map(async document => ({
-    id: document.id,
-    count: (await db.collection("deliveries").where("courierId", "==", document.id)
-      .where("status", "==", "IN_PROGRESS").get()).size,
-  })));
+  const activeCounts = await Promise.all(docs.map(async document => {
+    const [deliveries, chains, lock] = await Promise.all([
+      db.collection("deliveries").where("courierId", "==", document.id).where("status", "==", "IN_PROGRESS").get(),
+      db.collection("delivery_chains").where("courierId", "==", document.id).where("status", "==", "IN_PROGRESS").limit(1).get(),
+      db.collection("courierWorkLocks").doc(document.id).get(),
+    ]);
+    return {id: document.id, count: deliveries.size, activeChain: !chains.empty,
+      reservedUntil: Number(lock.get("dispatchOfferExpiresAt") || 0)};
+  }));
   const activeById = new Map(activeCounts.map(value => [value.id, value.count]));
+  const workloadById = new Map(activeCounts.map(value => [value.id, value]));
   const history: DispatchHistoryEntry[] = [];
-  const normalized: any[] = docs.map(document => ({id: document.id, ...document.data()}));
+  const normalized: any[] = docs.map(document => ({...document.data(), id: document.id}));
   const passed = normalized.filter(courier => {
     const reason = hardConstraintFailure(courier, {...order, pickupH3Cell}, attemptedCourierIds,
-      activeById.get(courier.id) || 0, now, config);
+      activeById.get(courier.id) || 0, now, config, workloadById.get(courier.id));
     if (reason) history.push({courierId: courier.id, courierName: courier.name || "", score: 0,
       distanceMeters: 0, etaSeconds: 0, etaSource: "GEODESIC_FALLBACK", activeOrders: activeById.get(courier.id) || 0,
       idleTimeSeconds: 0, h3Cell: courier.dispatchH3Cell || "", event: "EXCLUDED", reason, at: now});
@@ -62,7 +67,7 @@ export async function findCandidates(
   }).filter(candidate => candidate.distanceMeters <= config.maxDistanceMeters);
   const candidates = sortCandidates(await applyGoogleRoadMetrics(
     sortCandidates(geographicCandidates), pickup, config
-  ));
+  )).filter(candidate => candidate.distanceMeters <= config.maxDistanceMeters);
   for (const candidate of candidates) history.push({courierId: candidate.id, courierName: candidate.name,
     score: candidate.score, distanceMeters: candidate.distanceMeters, etaSeconds: candidate.etaSeconds,
     etaSource: candidate.etaSource, activeOrders: candidate.activeOrders, idleTimeSeconds: candidate.idleTimeSeconds,

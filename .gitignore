@@ -46,6 +46,7 @@ windows/publish-onefile/
 windows/release/
 
 # Build artifacts
+.release/
 *.apk
 *.apk.idsig
 *.exe

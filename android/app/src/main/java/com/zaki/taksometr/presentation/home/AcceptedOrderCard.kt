@@ -101,13 +101,16 @@ internal fun AcceptedOrderCard(
                 hasPoint = delivery.pickupLat != null && delivery.pickupLng != null,
                 isDestination = false
             )
-            Spacer(Modifier.height(14.dp))
-            OrderAddressRow(
-                label = str(Strings.orderDestination),
-                address = delivery.destinationAddress,
-                hasPoint = delivery.destinationLat != null && delivery.destinationLng != null,
-                isDestination = true
-            )
+            if (delivery.destinationAddress.isNotBlank() ||
+                (delivery.destinationLat != null && delivery.destinationLng != null)) {
+                Spacer(Modifier.height(14.dp))
+                OrderAddressRow(
+                    label = str(Strings.orderDestination),
+                    address = delivery.destinationAddress,
+                    hasPoint = delivery.destinationLat != null && delivery.destinationLng != null,
+                    isDestination = true
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
             Divider(color = CourierLine)
