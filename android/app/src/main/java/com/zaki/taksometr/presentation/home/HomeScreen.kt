@@ -51,6 +51,7 @@ import com.google.accompanist.permissions.rememberMultiplePermissionsState
 import com.google.accompanist.permissions.rememberPermissionState
 import com.zaki.taksometr.presentation.theme.*
 import com.zaki.taksometr.service.LocationTrackingService
+import com.zaki.taksometr.util.Constants
 import com.zaki.taksometr.util.LocationUtils
 import com.zaki.taksometr.util.Greeting
 import com.zaki.taksometr.util.str
@@ -78,6 +79,7 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     val inboxState by notificationsViewModel.state.collectAsState()
     val context = LocalContext.current
+    var lastOpenedActiveId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -116,6 +118,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCurrentDeliverySelection()?.let { lastOpenedActiveId = it }
                 greetingHour = Greeting.currentHour()
                 notificationsViewModel.refresh()
                 isGpsEnabled = isLocationEnabled(context)
@@ -230,10 +233,9 @@ fun HomeScreen(
     // active (started/accepted/first sync). We remember the last id we already
     // opened, so returning to Home (back button) while the meter is running does
     // NOT bounce the courier straight back — they can stay here to take a 2nd order.
-    var lastOpenedActiveId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(state.activeDelivery?.id) {
+    LaunchedEffect(state.activeDelivery?.id, state.openingDeliveryId) {
         val activeId = state.activeDelivery?.id
-        if (activeId != null && activeId != lastOpenedActiveId) {
+        if (state.openingDeliveryId == null && activeId != null && activeId != lastOpenedActiveId) {
             lastOpenedActiveId = activeId
             LocationTrackingService.startService(context)
             onStartDelivery()
@@ -522,85 +524,38 @@ fun HomeScreen(
                 Text(str(Strings.startTrip), fontWeight = FontWeight.Bold)
             }
 
-            // Active delivery card — lets the courier return to the running meter
-            // (auto-open no longer forces them back, so they can take a 2nd order).
-            state.activeDelivery?.let { active ->
-                Spacer(modifier = Modifier.height(12.dp))
-                val paused = active.isPaused
-                val accent = if (paused) AccentOrange else CourierBlueDark
-                Card(
-                    onClick = {
-                        LocationTrackingService.startService(context)
-                        onStartDelivery()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = CourierSky),
-                    border = BorderStroke(1.dp, CourierLine),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            if (paused) Icons.Default.PauseCircle else Icons.Default.DeliveryDining,
-                            contentDescription = null,
-                            tint = accent,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = str(Strings.activeDeliveryTitle),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = CourierInk
-                                )
-                                if (state.activeCount > 1) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = accent.copy(alpha = 0.2f)
-                                    ) {
-                                        Text(
-                                            text = "${state.activeCount}",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accent,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
+            if (state.activeDeliveries.isNotEmpty()) {
+                Text(
+                    text = "${str(Strings.acceptedOrders)} · ${state.activeDeliveries.size}",
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp),
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CourierInk
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    state.activeDeliveries.sortedWith(compareBy({ it.startTime }, { it.id })).forEach { delivery ->
+                        key(delivery.id) {
+                            AcceptedOrderCard(
+                                delivery = delivery,
+                                isCurrent = delivery.id == state.activeDelivery?.id,
+                                enabled = state.openingDeliveryId == null && !state.isAcceptingMarketplaceOrder,
+                                isOpening = state.openingDeliveryId == delivery.id,
+                                hasOtherRunningOrder = state.activeDeliveries.any {
+                                    it.id != delivery.id && it.id == state.activeDelivery?.id && !it.isPaused
+                                },
+                                onOpen = {
+                                    viewModel.openAcceptedDelivery(delivery.id) {
+                                        lastOpenedActiveId = delivery.id
+                                        onStartDelivery()
                                     }
                                 }
-                            }
-                            Text(
-                                text = if (paused) str(Strings.meterPaused) else str(Strings.meterRunning),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = accent
                             )
-                            if (active.clientPhone.isNotBlank()) {
-                                Text(
-                                    text = active.clientPhone,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                                )
-                            }
                         }
-                        Icon(
-                            Icons.Default.ChevronRight,
-                            contentDescription = null,
-                            tint = accent
-                        )
                     }
                 }
             }
 
-            // Scrollable orders area — takes all remaining space. Pending orders
-            // are shown while the courier is below the concurrent-order limit
-            // (the list is already gated by the view model).
+            // New offers stay below accepted orders; accepting is disabled at capacity.
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -630,6 +585,7 @@ fun HomeScreen(
                         PendingOrderCard(
                             pending = pending,
                             isAccepting = state.isAcceptingMarketplaceOrder,
+                            canAccept = state.activeCount < Constants.MAX_CONCURRENT_DELIVERIES,
                             onAccept = { viewModel.acceptPendingMarketplaceOrder(pending.id) },
                             onDecline = { viewModel.declineSmartDispatchOffer(pending.id) }
                         )
@@ -954,7 +910,8 @@ fun PendingOrderCard(
     pending: PendingMarketplaceOrder,
     isAccepting: Boolean,
     onAccept: () -> Unit,
-    onDecline: () -> Unit
+    onDecline: () -> Unit,
+    canAccept: Boolean = true
 ) {
     val context = LocalContext.current
     Card(
@@ -1066,12 +1023,21 @@ fun PendingOrderCard(
                     .background(CourierLine)
             )
 
-            SwipeToAcceptButton(
-                isAccepting = isAccepting,
-                onAccept = onAccept,
-                accentColor = CourierBlue,
-                onAccentColor = Color.White
-            )
+            if (canAccept) {
+                SwipeToAcceptButton(
+                    isAccepting = isAccepting,
+                    onAccept = onAccept,
+                    accentColor = CourierBlue,
+                    onAccentColor = Color.White
+                )
+            } else {
+                Text(
+                    str(Strings.orderCapacityHint),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CourierMuted
+                )
+            }
             if (pending.isSmartOffer) {
                 TextButton(
                     onClick = onDecline,

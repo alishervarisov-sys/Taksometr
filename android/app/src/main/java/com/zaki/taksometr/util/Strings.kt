@@ -392,6 +392,28 @@ object Strings {
         "en" to "Stop waiting"
     )
 
+    // Accepted orders on the courier home screen.
+    val acceptedOrders = mapOf("tg" to "Фармоишҳои қабулшуда", "ru" to "Принятые заказы", "en" to "Accepted orders")
+    val orderCapacityHint = mapOf(
+        "tg" to "Барои қабули фармоиши нав, яке аз фармоишҳои қабулшударо анҷом диҳед.",
+        "ru" to "Чтобы принять новый заказ, завершите один из принятых.",
+        "en" to "Complete an accepted order before accepting another."
+    )
+    val acceptedOrder = mapOf("tg" to "Фармоиш", "ru" to "Заказ", "en" to "Order")
+    val openAcceptedOrder = mapOf("tg" to "Кушодани фармоиш", "ru" to "Открыть заказ", "en" to "Open order")
+    val orderAccepted = mapOf("tg" to "Қабул шуд", "ru" to "Принят", "en" to "Accepted")
+    val orderInProgress = mapOf("tg" to "Дар иҷроиш", "ru" to "Выполняется", "en" to "In progress")
+    val orderAtPickup = mapOf("tg" to "Дар нуқтаи гирифтан", "ru" to "У точки забора", "en" to "At pickup")
+    val orderPickedUp = mapOf("tg" to "Бор гирифта шуд", "ru" to "Товар забран", "en" to "Picked up")
+    val orderOnTheWay = mapOf("tg" to "Дар роҳ ба муштарӣ", "ru" to "В пути к клиенту", "en" to "On the way to customer")
+    val orderAtDestination = mapOf("tg" to "Дар назди муштарӣ", "ru" to "У клиента", "en" to "At customer")
+    val orderPickup = mapOf("tg" to "Аз куҷо", "ru" to "Откуда", "en" to "Pickup")
+    val orderDestination = mapOf("tg" to "Ба куҷо", "ru" to "Куда", "en" to "Destination")
+    val orderMapPoint = mapOf("tg" to "Нуқта дар харита", "ru" to "Точка на карте", "en" to "Point on map")
+    val orderAddressMissing = mapOf("tg" to "Суроға нишон дода нашудааст", "ru" to "Адрес не указан", "en" to "Address not provided")
+    val orderPhoneMissing = mapOf("tg" to "Рақам нишон дода нашудааст", "ru" to "Телефон не указан", "en" to "Phone not provided")
+    val callClient = mapOf("tg" to "Занг ба муштарӣ", "ru" to "Позвонить клиенту", "en" to "Call customer")
+
     // Concurrent deliveries (pause / resume / accept second order)
     val pausedOrder = mapOf(
         "tg" to "Фармоиш дар таваққуф",

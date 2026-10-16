@@ -13,16 +13,19 @@ import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.Source
 import com.google.firebase.messaging.FirebaseMessaging
 import com.zaki.taksometr.domain.model.Delivery
+import com.zaki.taksometr.domain.model.DeliveryStatus
 import com.zaki.taksometr.domain.model.GeoPoint
 import com.zaki.taksometr.domain.model.User
 import com.zaki.taksometr.domain.repository.AuthRepository
 import com.zaki.taksometr.domain.repository.DeliveryRepository
 import com.zaki.taksometr.domain.repository.LocationRepository
 import com.zaki.taksometr.domain.repository.TodayStats
+import com.zaki.taksometr.service.LocationTrackingService
 import com.zaki.taksometr.util.Constants
 import com.zaki.taksometr.util.Resource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +74,8 @@ data class HomeState(
     val todayStats: TodayStats = TodayStats(),
     val activeDelivery: Delivery? = null,
     val activeCount: Int = 0,
+    val activeDeliveries: List<Delivery> = emptyList(),
+    val openingDeliveryId: String? = null,
     val currentCourierLocation: GeoPoint? = null,
     val pendingMarketplaceOrders: List<PendingMarketplaceOrder> = emptyList(),
     val isAcceptingMarketplaceOrder: Boolean = false,
@@ -195,13 +200,8 @@ class HomeViewModel @Inject constructor(
             .whereArrayContains("availableCourierIds", courierId)
 
     private fun applyPendingMarketplaceOrders(snapshot: QuerySnapshot) {
-        if (_state.value.activeCount >= Constants.MAX_CONCURRENT_DELIVERIES) {
-            _state.value = _state.value.copy(pendingMarketplaceOrders = emptyList())
-            return
-        }
-
         val orders = snapshot.documents
-            .filter { it.id != deliveryRepository.getCurrentActiveDeliveryId() }
+            .filter { doc -> _state.value.activeDeliveries.none { it.id == doc.id } }
             .map { doc ->
                     val pickup = doc.get("pickup") as? Map<*, *>
                     val destination = doc.get("destination") as? Map<*, *>
@@ -404,18 +404,58 @@ class HomeViewModel @Inject constructor(
 
     private fun observeActiveDelivery() {
         viewModelScope.launch {
-            deliveryRepository.getActiveDelivery().collect { delivery ->
-                _state.value = _state.value.copy(activeDelivery = delivery)
+            deliveryRepository.getActiveDeliveries().collect { list ->
+                val currentId = deliveryRepository.getCurrentActiveDeliveryId()
+                _state.value = _state.value.copy(
+                    activeDelivery = list.firstOrNull { it.id == currentId } ?: list.firstOrNull(),
+                    activeCount = list.size,
+                    activeDeliveries = list
+                )
             }
         }
+    }
+
+    // A meter switch can change only preferences, without a Room list emission.
+    fun refreshCurrentDeliverySelection(): String? {
+        val currentId = deliveryRepository.getCurrentActiveDeliveryId()
+        val current = _state.value.activeDeliveries.firstOrNull { it.id == currentId } ?: return null
+        _state.value = _state.value.copy(activeDelivery = current)
+        return current.id
+    }
+
+    /** Use the same meter handoff as the active screen before opening an order. */
+    fun openAcceptedDelivery(deliveryId: String, onOpened: () -> Unit) {
+        if (_state.value.openingDeliveryId != null || _state.value.isAcceptingMarketplaceOrder) return
+        if (_state.value.activeDeliveries.none { it.id == deliveryId }) return
+        _state.value = _state.value.copy(openingDeliveryId = deliveryId, error = null)
         viewModelScope.launch {
-            deliveryRepository.getActiveDeliveries().collect { list ->
-                _state.value = _state.value.copy(activeCount = list.size)
+            try {
+                val result = deliveryRepository.getDeliveryById(deliveryId)
+                val delivery = checkNotNull((result as? Resource.Success)?.data) { "Не удалось загрузить заказ" }
+                check(delivery.status == DeliveryStatus.IN_PROGRESS) {
+                    "Заказ больше не активен. Обновите список заказов."
+                }
+                if (deliveryId != deliveryRepository.getCurrentActiveDeliveryId() || delivery.isPaused) {
+                    deliveryRepository.setCurrentActiveDelivery(deliveryId)
+                    LocationTrackingService.switchService(context)
+                } else {
+                    LocationTrackingService.startService(context)
+                }
+                _state.value = _state.value.copy(activeDelivery = delivery.copy(isPaused = false))
+                onOpened()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(error = error.message ?: "Не удалось открыть заказ")
+            } finally {
+                _state.value = _state.value.copy(openingDeliveryId = null)
             }
         }
     }
 
     fun acceptPendingMarketplaceOrder(orderId: String) {
+        if (_state.value.openingDeliveryId != null || _state.value.isAcceptingMarketplaceOrder) return
+        if (_state.value.activeCount >= Constants.MAX_CONCURRENT_DELIVERIES) return
         val pending = _state.value.pendingMarketplaceOrders.firstOrNull { it.id == orderId } ?: return
         viewModelScope.launch {
             _state.value = _state.value.copy(isAcceptingMarketplaceOrder = true, error = null)

@@ -126,6 +126,10 @@ before relying on the older delivery-chain documentation.
   an existing delivery tracker. `presentation/components/TrackingRecoveryNotice.kt`
   explains optional background location access for reboot recovery.
 - Home-screen widget: `widget/TaksometrWidgetProvider.kt`
+- Accepted courier orders: `presentation/home/AcceptedOrderCard.kt`; Home shows
+  each active delivery above new offers. Opening a paused order uses the existing
+  meter handoff before navigation; Home refreshes the current selection on resume.
+  New offers remain visible at capacity, with acceptance disabled and a completion hint.
 
 Important values in `Constants.kt`: delivery location every 3 seconds, shift
 location every 25 seconds, 30-day track retention, 200 m pickup-arrival radius,
