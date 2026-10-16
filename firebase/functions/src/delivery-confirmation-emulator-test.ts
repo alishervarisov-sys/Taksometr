@@ -69,7 +69,7 @@ async function main(): Promise<void> {
   assert.strictEqual(await guest(`deliveries/${protectedOrder.id}?updateMask.fieldPaths=adminOrderStage`, "PATCH", {adminOrderStage: {stringValue: "COMPLETED"}}), 403);
   assert.strictEqual(await guest(`deliveries/${protectedOrder.id}?updateMask.fieldPaths=distanceMeters`, "PATCH", {distanceMeters: {doubleValue: 100}}), 200);
   assert.strictEqual(await guest("deliveries/forged-proof", "PATCH", {requiresRecipientCode: {booleanValue: true}}), 403);
-  assert.strictEqual(await guest("deliveries/legacy", "PATCH", {status: {stringValue: "IN_PROGRESS"}}), 200);
+  assert.strictEqual(await guest("deliveries/legacy", "PATCH", {status: {stringValue: "IN_PROGRESS"}}), 403);
 
   // Parallel submissions and a subsequent retry must charge exactly once.
   await Promise.allSettled([complete(protectedOrder.id, {recipientCode: secret.recipientCode, confirmationPhotoBase64: JPEG_FIXTURE}),

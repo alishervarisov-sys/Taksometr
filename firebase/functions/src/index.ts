@@ -11,6 +11,7 @@ import {createBalanceService} from "./balance-service";
 import {createAdminPushService} from "./admin-push";
 import {createOperationsService} from "./operations-service";
 import {createShiftService} from "./shift-service";
+import {MAX_CONCURRENT_DELIVERIES, reserveCourierWork} from "./courier-capacity";
 import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuffix, verifyDeliveryConfirmation, requireConfirmedDelivery} from "./delivery-confirmation";
 
 admin.initializeApp();
@@ -253,11 +254,6 @@ function haversineDistance(
 function toRad(deg: number): number {
   return deg * (Math.PI / 180);
 }
-
-// Maximum number of deliveries a courier may have IN_PROGRESS at once. One is
-// the "current" (meter running) order; the rest are paused. Keep in sync with
-// the Android app's Constants.MAX_CONCURRENT_DELIVERIES.
-const MAX_CONCURRENT_DELIVERIES = 2;
 
 function calculateRouteDistance(
   route: Array<{latitude: number; longitude: number; gap?: boolean}>
@@ -768,18 +764,7 @@ export const createDelivery = functions.https.onCall(async (data, context) => {
       }
     }
 
-    const activeDeliveries = await transaction.get(
-      db.collection("deliveries")
-        .where("courierId", "==", courierId)
-        .where("status", "==", "IN_PROGRESS")
-    );
-
-    if (activeDeliveries.size >= MAX_CONCURRENT_DELIVERIES) {
-      throw new functions.https.HttpsError(
-        "already-exists",
-        "Courier already has the maximum number of active deliveries"
-      );
-    }
+    await reserveCourierWork(db, transaction, courierId);
 
     const deliveryData = {
       courierId: courierId,
@@ -1685,122 +1670,121 @@ export const adminUpdateMarketplaceDelivery = functions.https.onCall(async (data
   }
 
   const deliveryRef = db.collection("deliveries").doc(deliveryId);
-  const deliveryDoc = await deliveryRef.get();
-  if (!deliveryDoc.exists) {
-    throw new functions.https.HttpsError("not-found", "Delivery not found");
-  }
-  const previous = deliveryDoc.data()!;
-  if (previous.orderKind !== "MARKETPLACE") {
-    throw new functions.https.HttpsError("failed-precondition", "Редактировать можно только админ-заказ");
-  }
-  if (previous.status !== "PENDING" && previous.status !== "IN_PROGRESS") {
-    throw new functions.https.HttpsError("failed-precondition", "Редактировать можно только активный заказ");
-  }
-
   const desiredCourierId = String(courierId || "");
-  const previousCourierId = String(previous.courierId || "");
-  const courierChanged = desiredCourierId !== previousCourierId;
-  let desiredCourierData: any = null;
-  if (desiredCourierId) {
-    const desiredCourierDoc = await db.collection("users").doc(desiredCourierId).get();
-    if (!desiredCourierDoc.exists || desiredCourierDoc.data()?.role !== "COURIER") {
-      throw new functions.https.HttpsError("not-found", "Courier not found");
+  const {previous, previousCourierId, courierChanged, desiredCourierData,
+    nextPickup, nextDestination, oldPickup, oldDestination, pickupChanged,
+    destinationChanged, now, updates, availableCourierIds} = await db.runTransaction(async transaction => {
+    const deliveryDoc = await transaction.get(deliveryRef);
+    if (!deliveryDoc.exists) {
+      throw new functions.https.HttpsError("not-found", "Delivery not found");
     }
-    desiredCourierData = desiredCourierDoc.data()!;
-    if (desiredCourierData.isBlocked) {
-      throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
+    const previous = deliveryDoc.data()!;
+    if (previous.orderKind !== "MARKETPLACE") {
+      throw new functions.https.HttpsError("failed-precondition", "Редактировать можно только админ-заказ");
     }
-    if (courierChanged) {
-      const active = await db.collection("deliveries")
-        .where("courierId", "==", desiredCourierId)
-        .where("status", "==", "IN_PROGRESS")
-        .get();
-      const activeCount = active.docs.filter(d => d.id !== deliveryId).length;
-      if (activeCount >= MAX_CONCURRENT_DELIVERIES) {
-        throw new functions.https.HttpsError("already-exists", "У курьера уже максимум активных заказов");
+    if (previous.status !== "PENDING" && previous.status !== "IN_PROGRESS") {
+      throw new functions.https.HttpsError("failed-precondition", "Редактировать можно только активный заказ");
+    }
+
+    const previousCourierId = String(previous.courierId || "");
+    const courierChanged = desiredCourierId !== previousCourierId;
+    let desiredCourierData: any = null;
+    if (desiredCourierId) {
+      const desiredCourierDoc = await transaction.get(db.collection("users").doc(desiredCourierId));
+      if (!desiredCourierDoc.exists || desiredCourierDoc.data()?.role !== "COURIER") {
+        throw new functions.https.HttpsError("not-found", "Courier not found");
+      }
+      desiredCourierData = desiredCourierDoc.data()!;
+      if (desiredCourierData.isBlocked) {
+        throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
       }
     }
-  }
 
-  const normalizePoint = (point: any) => point == null ? null : ({
-    address: String(point.address || "").trim(),
-    latitude: Number(point.latitude),
-    longitude: Number(point.longitude),
-  });
-  if (previous.requiresRecipientCode && !normalizePhone(clientPhone)) {
-    throw new functions.https.HttpsError("invalid-argument", "Неверный телефон получателя");
-  }
-  const nextPickup = normalizePoint(pickup)!;
-  const nextDestination = normalizePoint(destination);
-  const oldPickup = normalizePoint(previous.pickup);
-  const oldDestination = normalizePoint(previous.destination);
-  const pickupChanged = JSON.stringify(oldPickup) !== JSON.stringify(nextPickup);
-  const destinationChanged = JSON.stringify(oldDestination) !== JSON.stringify(nextDestination);
-  const now = Date.now();
-
-  const updates: {[key: string]: any} = {
-    clientPhone: String(clientPhone).trim(),
-    comment: String(comment || "").trim(),
-    pickup: nextPickup,
-    destination: nextDestination,
-    deliveryType: resolvedType,
-    fixedPrice: resolvedFixedPrice,
-    adminEditedAt: now,
-    adminEditedById: adminId,
-    adminEditRevision: (previous.adminEditRevision || 0) + 1,
-    acceptanceLimitMinutes: acceptanceLimitMinutes == null
-      ? (previous.acceptanceLimitMinutes || 10)
-      : Math.round(Number(acceptanceLimitMinutes)),
-  };
-
-  // Moving pickup stops the old wait but keeps all accrued waiting. Returning
-  // to ACCEPTED makes the courier geofence advance the stage at the new point.
-  if (pickupChanged && previous.status === "IN_PROGRESS") {
-    const waitingStartedAt = previous.waitingStartedAt || 0;
-    const accruedMinutes = waitingStartedAt > 0 ? (now - waitingStartedAt) / 60000 : 0;
-    updates.waitingMinutes = (previous.waitingMinutes || 0) + Math.max(0, accruedMinutes);
-    updates.waitingStartedAt = null;
-    updates.adminOrderStage = "ACCEPTED";
-    updates.onTheWayStartedAt = null;
-    updates.pickupChangedAt = now;
-  }
-
-  let availableCourierIds: string[] | null = null;
-  if (courierChanged) {
-    if (desiredCourierId) {
-      updates.courierId = desiredCourierId;
-      updates.courierName = desiredCourierData.name || "";
-      updates.courierPhone = desiredCourierData.phone || "";
-      updates.status = "IN_PROGRESS";
-      updates.adminOrderStage = "ACCEPTED";
-      updates.acceptedAt = now;
-      updates.acceptanceDurationMs = previous.acceptanceDurationMs ?? Math.max(0, now - Number(previous.createdAt || now));
-      updates.startTime = previous.startTime || now;
-      updates.availableCourierIds = [desiredCourierId];
-      updates.assignedByAdmin = true;
-      updates.assignedByAdminId = adminId;
-    } else {
-      const courierDocs = await db.collection("users")
-        .where("role", "==", "COURIER")
-        .where("isBlocked", "==", false)
-        .get();
-      availableCourierIds = courierDocs.docs
-        .filter(d => d.data()?.isOnShift !== false)
-        .map(d => d.id);
-      updates.courierId = "";
-      updates.courierName = "";
-      updates.courierPhone = "";
-      updates.status = "PENDING";
-      updates.adminOrderStage = "NEW";
-      updates.acceptedAt = null;
-      updates.startTime = null;
-      updates.waitingStartedAt = null;
-      updates.onTheWayStartedAt = null;
-      updates.availableCourierIds = availableCourierIds;
+    const normalizePoint = (point: any) => point == null ? null : ({
+      address: String(point.address || "").trim(),
+      latitude: Number(point.latitude),
+      longitude: Number(point.longitude),
+    });
+    if (previous.requiresRecipientCode && !normalizePhone(clientPhone)) {
+      throw new functions.https.HttpsError("invalid-argument", "Неверный телефон получателя");
     }
-  }
+    const nextPickup = normalizePoint(pickup)!;
+    const nextDestination = normalizePoint(destination);
+    const oldPickup = normalizePoint(previous.pickup);
+    const oldDestination = normalizePoint(previous.destination);
+    const pickupChanged = JSON.stringify(oldPickup) !== JSON.stringify(nextPickup);
+    const destinationChanged = JSON.stringify(oldDestination) !== JSON.stringify(nextDestination);
+    const now = Date.now();
 
-  await deliveryRef.update(updates);
+    const updates: {[key: string]: any} = {
+      clientPhone: String(clientPhone).trim(),
+      comment: String(comment || "").trim(),
+      pickup: nextPickup,
+      destination: nextDestination,
+      deliveryType: resolvedType,
+      fixedPrice: resolvedFixedPrice,
+      adminEditedAt: now,
+      adminEditedById: adminId,
+      adminEditRevision: (previous.adminEditRevision || 0) + 1,
+      acceptanceLimitMinutes: acceptanceLimitMinutes == null
+        ? (previous.acceptanceLimitMinutes || 10)
+        : Math.round(Number(acceptanceLimitMinutes)),
+    };
+
+    // Moving pickup stops the old wait but keeps all accrued waiting. Returning
+    // to ACCEPTED makes the courier geofence advance the stage at the new point.
+    if (pickupChanged && previous.status === "IN_PROGRESS") {
+      const waitingStartedAt = previous.waitingStartedAt || 0;
+      const accruedMinutes = waitingStartedAt > 0 ? (now - waitingStartedAt) / 60000 : 0;
+      updates.waitingMinutes = (previous.waitingMinutes || 0) + Math.max(0, accruedMinutes);
+      updates.waitingStartedAt = null;
+      updates.adminOrderStage = "ACCEPTED";
+      updates.onTheWayStartedAt = null;
+      updates.pickupChangedAt = now;
+    }
+
+    let availableCourierIds: string[] | null = null;
+    if (courierChanged) {
+      if (desiredCourierId) {
+        updates.courierId = desiredCourierId;
+        updates.courierName = desiredCourierData.name || "";
+        updates.courierPhone = desiredCourierData.phone || "";
+        updates.status = "IN_PROGRESS";
+        updates.adminOrderStage = "ACCEPTED";
+        updates.acceptedAt = now;
+        updates.acceptanceDurationMs = previous.acceptanceDurationMs ?? Math.max(0, now - Number(previous.createdAt || now));
+        updates.startTime = previous.startTime || now;
+        updates.availableCourierIds = [desiredCourierId];
+        updates.assignedByAdmin = true;
+        updates.assignedByAdminId = adminId;
+      } else {
+        const courierDocs = await transaction.get(db.collection("users")
+          .where("role", "==", "COURIER")
+          .where("isBlocked", "==", false));
+        availableCourierIds = courierDocs.docs
+          .filter(d => d.data()?.isOnShift !== false)
+          .map(d => d.id);
+        updates.courierId = "";
+        updates.courierName = "";
+        updates.courierPhone = "";
+        updates.status = "PENDING";
+        updates.adminOrderStage = "NEW";
+        updates.acceptedAt = null;
+        updates.startTime = null;
+        updates.waitingStartedAt = null;
+        updates.onTheWayStartedAt = null;
+        updates.availableCourierIds = availableCourierIds;
+      }
+    }
+
+    if (courierChanged && desiredCourierId) {
+      await reserveCourierWork(db, transaction, desiredCourierId, "DELIVERY", deliveryId);
+    }
+    transaction.update(deliveryRef, updates);
+    return {previous, previousCourierId, courierChanged, desiredCourierData,
+      nextPickup, nextDestination, oldPickup, oldDestination, pickupChanged,
+      destinationChanged, now, updates, availableCourierIds};
+  });
 
   const changedFields: string[] = [];
   if (previous.clientPhone !== updates.clientPhone) changedFields.push("clientPhone");
@@ -1941,24 +1925,7 @@ export const acceptMarketplaceDelivery = functions.https.onCall(async (data, con
       );
     }
 
-    const activeDeliveries = await db.collection("deliveries")
-      .where("courierId", "==", courierId)
-      .where("status", "==", "IN_PROGRESS")
-      .get();
-    if (activeDeliveries.size >= MAX_CONCURRENT_DELIVERIES) {
-      throw new functions.https.HttpsError(
-        "already-exists",
-        "Courier already has the maximum number of active deliveries"
-      );
-    }
-
-    const activeChains = await db.collection("delivery_chains")
-      .where("courierId", "==", courierId)
-      .where("status", "==", "IN_PROGRESS")
-      .get();
-    if (!activeChains.empty) {
-      throw new functions.https.HttpsError("already-exists", "Courier already has an active chain");
-    }
+    await reserveCourierWork(db, transaction, courierId);
 
     const acceptedAt = Date.now();
     const createdAt = Number(deliveryData.createdAt || acceptedAt);
@@ -2114,16 +2081,7 @@ export const adminAssignOrderToCourier = functions.https.onCall(async (data, con
       throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
     }
 
-    const activeDeliveries = await db.collection("deliveries")
-      .where("courierId", "==", courierId)
-      .where("status", "==", "IN_PROGRESS")
-      .get();
-    if (activeDeliveries.size >= MAX_CONCURRENT_DELIVERIES) {
-      throw new functions.https.HttpsError(
-        "already-exists",
-        "У курьера уже максимум активных заказов"
-      );
-    }
+    await reserveCourierWork(db, transaction, courierId);
 
     const acceptedAt = Date.now();
     const createdAt = Number(deliveryData.createdAt || acceptedAt);
@@ -2212,15 +2170,7 @@ export const adminReassignOrder = functions.https.onCall(async (data, context) =
       throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
     }
 
-    const activeDeliveries = await db.collection("deliveries")
-      .where("courierId", "==", newCourierId)
-      .where("status", "==", "IN_PROGRESS")
-      .get();
-    // Count excludes this delivery in case it's already assigned to the target.
-    const activeCount = activeDeliveries.docs.filter(d => d.id !== deliveryId).length;
-    if (activeCount >= MAX_CONCURRENT_DELIVERIES) {
-      throw new functions.https.HttpsError("already-exists", "У курьера уже максимум активных заказов");
-    }
+    await reserveCourierWork(db, transaction, newCourierId, "DELIVERY", deliveryId);
 
     const now = Date.now();
     transaction.update(deliveryRef, {
@@ -3601,80 +3551,43 @@ export const startDeliveryChain = functions.https.onCall(async (data, context) =
     );
   }
 
-  // Verify courier
-  const courierDoc = await db.collection("users").doc(courierId).get();
-  if (!courierDoc.exists) {
-    throw new functions.https.HttpsError("not-found", "Courier not found");
-  }
-
-  const courierData = courierDoc.data()!;
-  if (courierData.isBlocked) {
-    throw new functions.https.HttpsError(
-      "permission-denied",
-      "Courier is blocked"
-    );
-  }
-
-  // Check balance
-  const courierBalance = courierData.balance || 0;
-  if (courierBalance < 5) {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "Недостаточно средств на балансе. Минимум 5 сомони для начала доставки."
-    );
-  }
-
-  // Check for active delivery or chain
-  const activeDeliveries = await db.collection("deliveries")
-    .where("courierId", "==", courierId)
-    .where("status", "==", "IN_PROGRESS")
-    .get();
-
-  if (!activeDeliveries.empty) {
-    throw new functions.https.HttpsError(
-      "already-exists",
-      "Courier already has an active delivery"
-    );
-  }
-
-  const activeChains = await db.collection("delivery_chains")
-    .where("courierId", "==", courierId)
-    .where("status", "==", "IN_PROGRESS")
-    .get();
-
-  if (!activeChains.empty) {
-    throw new functions.https.HttpsError(
-      "already-exists",
-      "Courier already has an active chain"
-    );
-  }
-
-    // Create chain in Firestore
-  await db.collection("delivery_chains").doc(chainId).set({
-    courierId: courierId,
-    courierName: courierData.name || "",
-    status: "IN_PROGRESS",
-    createdAt: Date.now(),
-    startedAt: Date.now(),
-    totalDistance: 0,
-    totalCost: 0,
-  });
-
-  // Create chain items
-  const batch = db.batch();
-  for (const item of items) {
-    const itemRef = db.collection("chain_delivery_items").doc(item.id);
-    batch.set(itemRef, {
-      chainId: chainId,
-      clientPhone: item.clientPhone,
-      orderNumber: item.orderNumber,
-      sequenceOrder: item.sequenceOrder,
-      status: item.sequenceOrder === 1 ? "IN_PROGRESS" : "PENDING",
-      deliveryType: item.deliveryType || "default",
-      createdAt: Date.now(),
+  const chainRef = db.collection("delivery_chains").doc(chainId);
+  const courierData = await db.runTransaction(async transaction => {
+    const courierDoc = await transaction.get(db.collection("users").doc(courierId));
+    if (!courierDoc.exists) {
+      throw new functions.https.HttpsError("not-found", "Courier not found");
+    }
+    const courier = courierDoc.data()!;
+    if (courier.isBlocked) {
+      throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
+    }
+    if ((courier.balance || 0) < 5) {
+      throw new functions.https.HttpsError("failed-precondition", "Недостаточно средств на балансе. Минимум 5 сомони.");
+    }
+    await reserveCourierWork(db, transaction, courierId, "CHAIN");
+    const now = Date.now();
+    transaction.set(chainRef, {
+      courierId,
+      courierName: courier.name || "",
+      status: "IN_PROGRESS",
+      createdAt: now,
+      startedAt: now,
+      totalDistance: 0,
+      totalCost: 0,
     });
-  }
-  await batch.commit();
+    items.forEach((item: any) => {
+      transaction.set(db.collection("chain_delivery_items").doc(item.id), {
+        chainId: chainRef.id,
+        clientPhone: item.clientPhone,
+        orderNumber: item.orderNumber,
+        sequenceOrder: item.sequenceOrder,
+        status: item.sequenceOrder === 1 ? "IN_PROGRESS" : "PENDING",
+        deliveryType: item.deliveryType || "default",
+        createdAt: now,
+      });
+    });
+    return courier;
+  });
 
   // ---- Sync courier status: chain IN_PROGRESS → courier must be ONLINE ----
   await syncCourierStatus(courierId, "startDeliveryChain: chain set to IN_PROGRESS");
@@ -3981,81 +3894,43 @@ export const adminCreateDeliveryChain = functions.https.onCall(async (data, cont
     );
   }
 
-  // Verify courier
-  const courierDoc = await db.collection("users").doc(courierId).get();
-  if (!courierDoc.exists) {
-    throw new functions.https.HttpsError("not-found", "Courier not found");
-  }
-
-  const courierData = courierDoc.data()!;
-  if (courierData.isBlocked) {
-    throw new functions.https.HttpsError(
-      "permission-denied",
-      "Courier is blocked"
-    );
-  }
-
-  // Check balance
-  const courierBalance = courierData.balance || 0;
-  if (courierBalance < 5) {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "Недостаточно средств на балансе курьера. Минимум 5 сомони."
-    );
-  }
-
-  // Check for active delivery or chain
-  const activeDeliveries = await db.collection("deliveries")
-    .where("courierId", "==", courierId)
-    .where("status", "==", "IN_PROGRESS")
-    .get();
-
-  if (!activeDeliveries.empty) {
-    throw new functions.https.HttpsError(
-      "already-exists",
-      "Courier already has an active delivery"
-    );
-  }
-
-  const activeChains = await db.collection("delivery_chains")
-    .where("courierId", "==", courierId)
-    .where("status", "==", "IN_PROGRESS")
-    .get();
-
-  if (!activeChains.empty) {
-    throw new functions.https.HttpsError(
-      "already-exists",
-      "Courier already has an active chain"
-    );
-  }
-
-    // Create chain
   const chainRef = db.collection("delivery_chains").doc();
-  await chainRef.set({
-    courierId: courierId,
-    courierName: courierData.name || "",
-    status: "IN_PROGRESS",
-    createdAt: Date.now(),
-    startedAt: Date.now(),
-    totalDistance: 0,
-    totalCost: 0,
-  });
-
-  // Create chain items
-  const batch = db.batch();
-  items.forEach((item: any, index: number) => {
-    const itemRef = db.collection("chain_delivery_items").doc();
-    batch.set(itemRef, {
-      chainId: chainRef.id,
-      clientPhone: item.clientPhone,
-      orderNumber: item.orderNumber,
-      sequenceOrder: index + 1,
-      status: index === 0 ? "IN_PROGRESS" : "PENDING",
-      deliveryType: item.deliveryType || "default",
-      createdAt: Date.now(),
+  const courierData = await db.runTransaction(async transaction => {
+    const courierDoc = await transaction.get(db.collection("users").doc(courierId));
+    if (!courierDoc.exists) {
+      throw new functions.https.HttpsError("not-found", "Courier not found");
+    }
+    const courier = courierDoc.data()!;
+    if (courier.isBlocked) {
+      throw new functions.https.HttpsError("permission-denied", "Courier is blocked");
+    }
+    if ((courier.balance || 0) < 5) {
+      throw new functions.https.HttpsError("failed-precondition", "Недостаточно средств на балансе. Минимум 5 сомони.");
+    }
+    await reserveCourierWork(db, transaction, courierId, "CHAIN");
+    const now = Date.now();
+    transaction.set(chainRef, {
+      courierId,
+      courierName: courier.name || "",
+      status: "IN_PROGRESS",
+      createdAt: now,
+      startedAt: now,
+      totalDistance: 0,
+      totalCost: 0,
     });
+    items.forEach((item: any, index: number) => {
+      transaction.set(db.collection("chain_delivery_items").doc(), {
+        chainId: chainRef.id,
+        clientPhone: item.clientPhone,
+        orderNumber: item.orderNumber,
+        sequenceOrder: index + 1,
+        status: index === 0 ? "IN_PROGRESS" : "PENDING",
+        deliveryType: item.deliveryType || "default",
+        createdAt: now,
+      });
+    });
+    return courier;
   });
-  await batch.commit();
 
   // ---- Sync courier status: admin-created chain IN_PROGRESS → courier must be ONLINE ----
   await syncCourierStatus(courierId, "adminCreateDeliveryChain: admin created chain with IN_PROGRESS status");

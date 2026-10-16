@@ -33,21 +33,14 @@ service cloud.firestore {
           && request.resource.data.get('deliveryPhotoSubmitted', false) is bool
           && !request.resource.data.keys().hasAny(['recipientCode', 'confirmationPhotoBase64', 'photoBase64']);
       }
-      function hasConfirmation() {
-        return resource.data.get('requiresRecipientCode', false)
-          || resource.data.get('requiresDeliveryPhoto', false);
-      }
       allow read: if true;
-      allow create: if validConfirmationFields()
-        && !request.resource.data.keys().hasAny(['requiresRecipientCode', 'requiresDeliveryPhoto',
-          'recipientCodeVerified', 'deliveryPhotoSubmitted', 'deliveryConfirmedAt']);
+      // Creation (including offline replay), acceptance, assignment and all
+      // lifecycle changes go through Functions. Direct clients only append
+      // route points and publish the four live meter values used by Android.
+      allow create: if false;
       allow update: if validConfirmationFields()
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'requiresRecipientCode', 'requiresDeliveryPhoto', 'recipientCodeVerified',
-          'deliveryPhotoSubmitted', 'deliveryConfirmedAt'])
-        && (!hasConfirmation() || !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-          'status', 'courierId', 'clientPhone']))
-        && (!hasConfirmation() || request.resource.data.get('adminOrderStage', '') != 'COMPLETED');
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'route', 'currentSpeedKmh', 'maxSpeedKmh', 'distanceMeters', 'liveCost']);
       allow delete: if false; // Never delete completed deliveries from client
 
       // Smart Dispatch adds this audit trail server-side. The admin panel uses
@@ -60,6 +53,10 @@ service cloud.firestore {
 
     match /deliveryConfirmations/{deliveryId} {
       allow read, write: if false; // Server-only codes, failed attempts and JPEG evidence.
+    }
+
+    match /courierWorkLocks/{courierId} {
+      allow read, write: if false; // Transactions serialize all admissions for one courier.
     }
 
     // Dispatcher-only CRM and order notes; never expose them on public orders.
