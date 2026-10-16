@@ -11,12 +11,14 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions, storage } from '../firebase';
 import CourierDetailsDialog from '../components/CourierDetailsDialog';
+import CourierApplications from '../components/CourierApplications';
 
 interface CouriersProps {
   adminId: string;
 }
 
 interface Courier {
+  selfRegistered?: boolean;
   id: string;
   login: string;
   name: string;
@@ -253,9 +255,8 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
 
   const handleToggleBlock = async (courier: Courier) => {
     try {
-      await updateDoc(doc(db, 'users', courier.id), {
-        isBlocked: !courier.isBlocked,
-      });
+      if (courier.selfRegistered) await httpsCallable(functions, 'manageRegisteredCourier')({ applicationId: courier.id, isBlocked: !courier.isBlocked });
+      else await updateDoc(doc(db, 'users', courier.id), { isBlocked: !courier.isBlocked });
       setCouriers(prev => prev.map(c =>
         c.id === courier.id ? { ...c, isBlocked: !c.isBlocked } : c
       ));
@@ -265,6 +266,10 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
   };
 
   const handleDelete = async (courierId: string) => {
+    if (couriers.find(courier => courier.id === courierId)?.selfRegistered) {
+      alert('Для курьера, зарегистрированного по SMS, используйте блокировку: она сохраняет заявку и историю.');
+      return;
+    }
     if (window.confirm('Удалить курьера?')) {
       await deleteDoc(doc(db, 'users', courierId));
       loadCouriers();
@@ -421,6 +426,10 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
     setEditError('');
 
     try {
+      if (editingCourier.selfRegistered) {
+        await httpsCallable(functions, 'manageRegisteredCourier')({ applicationId: editingCourier.id, profile: editData });
+        setEditOpen(false); loadCouriers(); return;
+      }
       // Upload new photos if provided
       const timestamp = Date.now();
       const updates: any = {
@@ -470,6 +479,8 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
           Добавить курьера
         </Button>
       </Box>
+
+      <CourierApplications couriers={couriers} onChanged={() => void loadCouriers()} />
 
       <Card>
         <TableContainer>
@@ -843,6 +854,7 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
               <input
                 type="file"
                 accept="image/*"
+                disabled={!!editingCourier?.selfRegistered}
                 onChange={(e) => setEditScooterPhoto(e.target.files?.[0] || null)}
               />
             </Grid>
@@ -853,6 +865,7 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
               <input
                 type="file"
                 accept="image/*"
+                disabled={!!editingCourier?.selfRegistered}
                 onChange={(e) => setEditPassportFront(e.target.files?.[0] || null)}
               />
             </Grid>
@@ -863,10 +876,12 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
               <input
                 type="file"
                 accept="image/*"
+                disabled={!!editingCourier?.selfRegistered}
                 onChange={(e) => setEditPassportBack(e.target.files?.[0] || null)}
               />
             </Grid>
           </Grid>
+          {editingCourier?.selfRegistered && <Alert severity="info" sx={{ mt: 2 }}>Документы доступны в одобренной заявке. Номер меняется через защищённую привязку телефона выше.</Alert>}
           {editError && <Alert severity="error" sx={{ mt: 2 }}>{editError}</Alert>}
         </DialogContent>
         <DialogActions>

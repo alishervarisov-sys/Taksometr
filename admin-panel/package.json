@@ -25,6 +25,7 @@
     "vite": "^5.0.6"
   },
   "scripts": {
+    "test:courier-applications": "node scripts/check-courier-applications.cjs",
     "test:crm": "node scripts/check-crm.cjs",
     "test:order-autocomplete": "node scripts/check-order-autocomplete.cjs",
     "test:push-worker": "node scripts/check-push-worker.cjs",

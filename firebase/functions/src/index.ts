@@ -14,6 +14,7 @@ import {createAdminPushService} from "./admin-push";
 import {createOperationsService} from "./operations-service";
 import {createShiftService} from "./shift-service";
 import {MAX_CONCURRENT_DELIVERIES, reserveCourierWork} from "./courier-capacity";
+import {createCourierOnboarding, courierPhone} from "./courier-onboarding";
 import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuffix, verifyDeliveryConfirmation, requireConfirmedDelivery} from "./delivery-confirmation";
 
 admin.initializeApp();
@@ -131,6 +132,7 @@ async function sendSms(telephoneRaw: string, text: string): Promise<boolean> {
   try {
     const response = await fetch(`${PAYOM_API_HOST}/api/message`, {
       method: "POST",
+      signal: AbortSignal.timeout(15000),
       headers: {
         "Accept": "application/json",
         "Content-Type": "application/json",
@@ -160,6 +162,24 @@ async function sendSms(telephoneRaw: string, text: string): Promise<boolean> {
     return false;
   }
 }
+
+// Onboarding has its own verified Firebase sessions and private reviewer allowlist.
+// Legacy adminId-based helpers must never authorize passport access or review.
+const courierOnboarding = createCourierOnboarding(db, {
+  sendSms,
+  createToken: uid => admin.auth().createCustomToken(uid),
+});
+export const requestCourierLoginCode = functions.https.onCall(courierOnboarding.requestCode);
+export const verifyCourierLoginCode = functions.https.onCall(courierOnboarding.verifyCode);
+export const getCourierApplication = functions.https.onCall(courierOnboarding.getState);
+export const saveCourierApplicationPhoto = functions.https.onCall(courierOnboarding.savePhoto);
+export const submitCourierApplication = functions.https.onCall(courierOnboarding.submit);
+export const getCourierApplications = functions.https.onCall(courierOnboarding.list);
+export const getCourierApplicationDetails = functions.https.onCall(courierOnboarding.detail);
+export const reviewCourierApplication = functions.https.onCall(courierOnboarding.review);
+export const verifyCourierReviewer = functions.https.onCall(courierOnboarding.reviewerSession);
+export const manageRegisteredCourier = functions.https.onCall(courierOnboarding.manage);
+export const bindCourierLoginPhone = functions.https.onCall(courierOnboarding.bindPhone);
 
 /**
  * Format a cost value (somoni) for SMS text with dirams if present.
@@ -2499,6 +2519,9 @@ export const createCourier = functions.https.onCall(async (data, context) => {
   // Verify admin
   await verifyAdmin(adminId);
 
+  const smsEnabled = (await db.doc("courierAuthConfig/runtime").get()).get("enabled") === true;
+  if (smsEnabled) await courierOnboarding.reviewerSession({}, context);
+
   if (!login || !password || !name) {
     throw new functions.https.HttpsError(
       "invalid-argument",
@@ -2527,7 +2550,7 @@ export const createCourier = functions.https.onCall(async (data, context) => {
 
   // Create user
   const userRef = db.collection("users").doc();
-  await userRef.set({
+  const courierProfile = {
     login: login,
     passwordHash: passwordHash,
     passwordPlain: password,
@@ -2547,7 +2570,16 @@ export const createCourier = functions.https.onCall(async (data, context) => {
     scooterPhotoUrl: scooterPhotoUrl || "",
     passportFrontUrl: passportFrontUrl || "",
     passportBackUrl: passportBackUrl || "",
-  });
+  };
+  if (smsEnabled && phone) {
+    const normalized = courierPhone(phone);
+    const bindingRef = db.doc(`courierPhoneAccounts/${normalized.slice(1)}`);
+    await db.runTransaction(async tx => {
+      if ((await tx.get(bindingRef)).exists) throw new functions.https.HttpsError("already-exists", "Этот номер уже зарегистрирован");
+      tx.create(userRef, {...courierProfile, phone: normalized});
+      tx.create(bindingRef, {uid: userRef.id, conflict: false});
+    });
+  } else await userRef.set(courierProfile);
 
   return {
     userId: userRef.id,
@@ -3477,6 +3509,9 @@ export const updateCourierCredentials = functions.https.onCall(async (data, cont
   const courierDoc = await courierRef.get();
   if (!courierDoc.exists) {
     throw new functions.https.HttpsError("not-found", "Courier not found");
+  }
+  if (courierDoc.get("selfRegistered") === true) {
+    throw new functions.https.HttpsError("failed-precondition", "Этот курьер входит по SMS. Изменение логина и пароля недоступно");
   }
 
   const updates: {[key: string]: string} = {};

@@ -25,6 +25,8 @@ import { CrmProvider } from './components/Crm';
 import Login from './pages/Login';
 import { BalanceRequestsProvider } from './components/BalanceRequests';
 import { disableAdminWebPush, notifyWindowsLogout } from './adminPush';
+import { signOut } from 'firebase/auth';
+import { auth } from './firebase';
 
 const theme = createTheme({
   palette: {
@@ -163,6 +165,7 @@ function App() {
   };
 
   const handleLogout = async () => {
+    await signOut(auth).catch(() => {});
     if (adminId) await disableAdminWebPush(adminId).catch(() => {});
     setIsAuthenticated(false);
     setAdminId(null);

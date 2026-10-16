@@ -7,8 +7,13 @@ service cloud.firestore {
       allow read: if true;
       allow create: if false; // Only via Cloud Functions
       allow update: if !request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny(['activeShiftSessionId', 'shiftTrackingSince']); // Shift accounting is server-owned.
-      allow delete: if true; // Admin can delete couriers
+        .hasAny(['activeShiftSessionId', 'shiftTrackingSince', 'selfRegistered', 'onboardingStatus'])
+        && (resource.data.get('selfRegistered', false) != true ||
+          (request.auth != null && request.auth.uid == userId &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'fcmToken', 'lastLocation', 'photoBase64', 'appVersionCode', 'appVersionName', 'appVersionUpdatedAt'
+            ])));
+      allow delete: if resource.data.get('selfRegistered', false) != true;
 
       // Per-courier progressive commission ladder steps.
       // The admin panel reads them; only Cloud Functions write them.
@@ -20,6 +25,19 @@ service cloud.firestore {
         allow read, write: if false; // Day summaries and shift transitions use Functions.
       }
     }
+
+    // Passports, OTPs, verified phone bindings and reviewer permissions are
+    // accessed only by authenticated callable Functions. Never public URLs.
+    match /courierApplications/{id} {
+      allow read, write: if false;
+      match /photos/{kind} { allow read, write: if false; }
+    }
+    match /courierAuthConfig/{id} { allow read, write: if false; }
+    match /courierAuthAccounts/{id} { allow read, write: if false; }
+    match /courierPhoneAccounts/{id} { allow read, write: if false; }
+    match /courierReviewAdmins/{id} { allow read, write: if false; }
+    match /courierOtpChallenges/{id} { allow read, write: if false; }
+    match /courierOtpLimits/{id} { allow read, write: if false; }
 
     // Deliveries collection
     match /deliveries/{deliveryId} {

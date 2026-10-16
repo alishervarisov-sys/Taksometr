@@ -37,6 +37,7 @@ Firebase project referenced by current configuration: `auva-70253`.
 | Task | Start here | Usually also inspect |
 |---|---|---|
 | Android login/session | `presentation/auth/AuthViewModel.kt` | `data/repository/AuthRepositoryImpl.kt`, `domain/repository/AuthRepository.kt` |
+| Courier SMS login / application review | Android `presentation/auth/CourierRegistrationScreen.kt`, `CourierRegistrationViewModel.kt` | backend `courier-onboarding.ts`, admin `components/CourierApplications.tsx`, `firebase/COURIER_ONBOARDING.md` |
 | Android navigation/startup | `presentation/MainActivity.kt` | `presentation/navigation/NavGraph.kt`, `Screen.kt`, `ZaKiApp.kt` |
 | Courier home/pending orders | `presentation/home/HomeViewModel.kt` | `HomeScreen.kt`, `PendingOrdersMapScreen.kt`, `DeliveryRepositoryImpl.kt` |
 | Active delivery/meter | `presentation/delivery/ActiveDeliveryViewModel.kt` | `ActiveDeliveryScreen.kt`, `LocationTrackingService.kt`, `DeliveryRepositoryImpl.kt` |
@@ -167,6 +168,11 @@ Active routes/pages:
 
 - `/` → `Dashboard.tsx`
 - `/couriers` → `Couriers.tsx`
+  SMS applications are in `components/CourierApplications.tsx`: private reviewer
+  Firebase Auth session, documents, approve/reject/reason, revision checks and
+  explicit phone binding for old accounts. Legacy panel adminId does not grant
+  document access. Published on 2026-10-16 with Google reviewer sign-in,
+  web bundle `index-Dg3qMT_n.js`; Android and desktop installers were not updated.
   Clicking a courier row opens `components/CourierDetailsDialog.tsx`: live profile,
   photos/documents, lifetime delivery totals by status and recent orders.
   Published to `https://zakitaksometr.web.app` on 2026-10-07 (Hosting only).
@@ -385,6 +391,36 @@ the Telegram poller; `taxiDrivers.ts` owns approve/reject/block/broadcast/create
 
 ### Main Firestore contract
 
+Courier onboarding (`functions/src/courier-onboarding.ts`) uses the existing Payom
+SMS transport plus Firebase custom tokens. `courierAuthConfig/runtime` gates sends;
+private `courierPhoneAccounts` pins old courier IDs after an explicit audit using
+`courier-onboarding-setup.ts`. `courierAuthAccounts` identifies verified sessions;
+`courierReviewAdmins` grants protected review access. `courierApplications` and
+its `photos` subcollection are callable-only; no passport URLs go on new `users`.
+`courierOtpChallenges` and `courierOtpLimits` enforce expiry/rates/budget and TTL.
+Applicants have no `users` document until approval; approved ones have
+`selfRegistered: true`, `onboardingStatus: APPROVED`, zero balance and are off shift.
+Their identity/approval fields cannot be edited directly. Legacy password login
+is preserved. See `firebase/COURIER_ONBOARDING.md` for reviewer setup, limitations
+of the legacy security model, rollout and real-device checks.
+Deployed to `auva-70253` on 2026-10-16: all 28 affected/new Functions are ACTIVE,
+rules are published and the application index is READY. Runtime SMS is enabled
+with a 200/day send budget. Of 16 legacy couriers, 15 valid unique numbers are
+privately bound to their existing IDs; one invalid/missing number keeps password
+login until corrected by a reviewer. `alishervarisov@gmail.com`'s existing Google
+Auth UID is allowlisted for review; its password and legacy SUPER_ADMIN role are
+unchanged. Hosting Google authorized domains include both `zakitaksometr` domains.
+The runtime received only `iam.serviceAccounts.signBlob` through the custom role
+`projects/auva-70253/roles/courierSmsTokenSigner`, bound on its own service account;
+the user explicitly approved this narrow IAM change. New HTML/JS raw hashes and
+all nine download hashes against the prior Hosting manifest were verified.
+Safe production probes reject unauthenticated document/review calls and malformed
+SMS inputs. No real SMS was sent. Browser Google sign-in, runtime token issuance
+after real SMS, and phone camera/gallery remain device checks. By user choice,
+existing Android APKs and desktop installers are unchanged; new SMS screens still
+require a later Android release. Deployment reports/staging are in ignored
+`.release/courier-onboarding-2026-10-16/`.
+
 Operations additions (2026-10-10): Functions and Firestore rules/indexes deployed
 to `auva-70253`; all three new composite indexes verified `READY`.
 Admin Hosting at `https://zakitaksometr.web.app` uses bundle `index-C4ZW82Gi.js`.
@@ -586,6 +622,10 @@ private locks and offer tokens. External SMS, push and Routes calls are disabled
 Queue transport/IAM and real-device push timing still need post-deploy checks.
 
 Balance workflow verification (same Cloud Functions directory):
+`npm run test:onboarding:emulator` tests OTP/auth/application/phone/review races and
+private rules in isolated `demo-zaki-onboarding`, with no real SMS or token signer.
+Admin `npm run test:courier-applications` tests reviewer gating, reasons, conflicts,
+approval refresh and logout while passport data is loading.
 `npm run test:balance` covers competing approvals, duplicate retries, no credit
 on submission/rejection, paid/debt records, and low-balance event ordering.
 `npm run test:operations` checks CRM validation and Tajikistan day/shift/commission

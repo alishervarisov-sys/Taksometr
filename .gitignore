@@ -37,6 +37,8 @@ auva-70253-firebase-adminsdk-fbsvc-ab3de45e52.json
 
 # Logs
 firebase/firebase-debug.log
+firebase/functions/firebase-debug.log
+firebase/functions/firestore-debug.log
 
 # Local Gradle cache
 android/.gradle-codex/
@@ -47,6 +49,7 @@ windows/release/
 
 # Build artifacts
 .release/
+.verification/
 *.apk
 *.apk.idsig
 *.exe

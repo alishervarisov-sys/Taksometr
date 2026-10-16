@@ -2,6 +2,7 @@ package com.zaki.taksometr.data.repository
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
 import com.zaki.taksometr.domain.model.AppVersionConfig
@@ -68,6 +69,9 @@ class AuthRepositoryImpl @Inject constructor(
                 return Resource.Error("Аккаунт заблокирован. Обратитесь к администратору.")
             }
 
+            // A previous applicant session must never leak into a password login.
+            FirebaseAuth.getInstance().signOut()
+
             // Save session
             prefs.edit()
                 .putString(Constants.PREF_USER_ID, user.id)
@@ -83,6 +87,27 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun resumeSmsLogin(): Resource<User> {
+        return try {
+            val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return Resource.Error("Подтвердите номер телефона")
+            val doc = firestore.collection(Constants.COLLECTION_USERS).document(uid).get().await()
+            if (!doc.exists() || doc.getString("role") != "COURIER" || doc.getBoolean("isBlocked") == true ||
+                (doc.getBoolean("selfRegistered") == true && doc.getString("onboardingStatus") != "APPROVED")) {
+                return Resource.Error("Аккаунт не допущен к работе. Обратитесь к администратору")
+            }
+            val user = User(
+                id = uid, login = doc.getString("login") ?: "", name = doc.getString("name") ?: "",
+                phone = doc.getString("phone") ?: "", city = doc.getString("city") ?: "",
+                role = UserRole.COURIER, isOnShift = doc.getBoolean("isOnShift") ?: true,
+                isOnline = doc.getBoolean("isOnline") ?: false, balance = doc.getDouble("balance") ?: 0.0
+            )
+            prefs.edit().putString(Constants.PREF_USER_ID, uid).putString(Constants.PREF_USER_NAME, user.name)
+                .putString(Constants.PREF_USER_ROLE, UserRole.COURIER.name).putBoolean(Constants.PREF_IS_LOGGED_IN, true)
+                .putBoolean(Constants.PREF_IS_ON_SHIFT, user.isOnShift).apply()
+            Resource.Success(user)
+        } catch (e: Exception) { Resource.Error("Не удалось открыть аккаунт: ${e.localizedMessage}") }
+    }
+
     override suspend fun logout() {
         // Closing a shift is best-effort; a failed call does not prevent local logout.
         if (prefs.getString(Constants.PREF_USER_ROLE, "") == "COURIER") {
@@ -93,6 +118,7 @@ class AuthRepositoryImpl @Inject constructor(
         ShiftTrackingService.stop(context)
         com.zaki.taksometr.service.LocationTrackingService.stopService(context)
         com.zaki.taksometr.util.BalanceNotification.clear(context)
+        FirebaseAuth.getInstance().signOut()
         prefs.edit()
             .remove(Constants.PREF_USER_ID)
             .remove(Constants.PREF_USER_NAME)

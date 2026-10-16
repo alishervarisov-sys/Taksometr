@@ -13,6 +13,8 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.google.firebase.auth.FirebaseAuth
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -41,6 +43,11 @@ fun LoginScreen(
     onLoginSuccess: (User) -> Unit,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
+    var phoneMode by rememberSaveable { mutableStateOf(FirebaseAuth.getInstance().currentUser != null) }
+    if (phoneMode) {
+        CourierRegistrationScreen(onLoginSuccess = onLoginSuccess, onPasswordLogin = { phoneMode = false })
+        return
+    }
     val state by viewModel.state.collectAsState()
     val focusManager = LocalFocusManager.current
     var passwordVisible by remember { mutableStateOf(false) }
@@ -101,6 +108,11 @@ fun LoginScreen(
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
+
+                    OutlinedButton(onClick = { phoneMode = true }, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
+                        Text("Вход / регистрация по SMS")
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     // Login field
                     OutlinedTextField(

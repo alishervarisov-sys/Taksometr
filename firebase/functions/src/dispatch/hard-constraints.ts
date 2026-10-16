@@ -19,6 +19,7 @@ export function hardConstraintFailure(
   workload: DispatchWorkload = {}
 ): string | null {
   if (courier.role !== "COURIER") return "NOT_A_COURIER";
+  if (courier.selfRegistered === true && courier.onboardingStatus !== "APPROVED") return "NOT_APPROVED";
   if (courier.isBlocked === true) return "BLOCKED";
   // isOnShift is the established availability flag. isOnline currently means
   // "has an IN_PROGRESS delivery" in this project, so using it would exclude idle couriers.

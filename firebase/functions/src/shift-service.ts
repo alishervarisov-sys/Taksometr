@@ -37,7 +37,8 @@ export function createShiftService(db: admin.firestore.Firestore) {
       const user = await tx.get(userRef);
       // Admin edits may race an asynchronous trigger; never revert a newer switch.
       if (data.expectedFlag !== undefined && (user.get("isOnShift") !== false) !== data.expectedFlag) return {success: true};
-      if (!user.exists || user.get("role") !== "COURIER" || (data.isOnShift && user.get("isBlocked") === true)) {
+      if (!user.exists || user.get("role") !== "COURIER" || (data.isOnShift && (user.get("isBlocked") === true ||
+          (user.get("selfRegistered") === true && user.get("onboardingStatus") !== "APPROVED")))) {
         throw new functions.https.HttpsError("permission-denied", "Курьер недоступен");
       }
       const activeId = user.get("activeShiftSessionId");

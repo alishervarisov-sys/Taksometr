@@ -18,6 +18,11 @@ export async function reserveCourierWork(
   kind: "DELIVERY" | "CHAIN" = "DELIVERY",
   excludeDeliveryId?: string
 ): Promise<void> {
+  const courier = await transaction.get(db.collection("users").doc(courierId));
+  if (!courier.exists || courier.get("role") !== "COURIER" || courier.get("isBlocked") === true ||
+      (courier.get("selfRegistered") === true && courier.get("onboardingStatus") !== "APPROVED")) {
+    throw new https.HttpsError("permission-denied", "Курьер не допущен к работе");
+  }
   const lockRef = db.collection("courierWorkLocks").doc(courierId);
   const lock = await transaction.get(lockRef);
   const activeDeliveries = await transaction.get(db.collection("deliveries")

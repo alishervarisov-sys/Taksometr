@@ -8,6 +8,7 @@ import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../firebase';
 
 export interface CourierProfile {
+  selfRegistered?: boolean;
   id: string;
   name: string;
   surname: string;
@@ -194,6 +195,8 @@ const CourierDetailsDialog: React.FC<Props> = ({ courier, onClose, onHistory }) 
             Повторить загрузку
           </Button>}
           <Typography variant="h6" sx={{ mb: 2 }}>Фотографии и документы</Typography>
+          {profile.selfRegistered && <Alert severity="info" sx={{ mb: 2 }}>Документы хранятся в закрытой анкете. Откройте «Заявки новых курьеров» → «Одобренные» и найдите этого курьера.</Alert>}
+          {!profile.selfRegistered &&
           <Grid container spacing={2}>
             {photos.map(([label, url]) => <Grid item xs={12} sm={4} key={label}>
               <Typography variant="body2" sx={{ mb: 1 }}>{label}</Typography>
@@ -203,7 +206,7 @@ const CourierDetailsDialog: React.FC<Props> = ({ courier, onClose, onHistory }) 
                 <Typography variant="body2">Открыть фото</Typography>
               </Link> : <Typography variant="body2" color="text.secondary">Не загружено</Typography>}
             </Grid>)}
-          </Grid>
+          </Grid>}
         </>}
       </DialogContent>
       <DialogActions sx={{ flexWrap: 'wrap' }}>

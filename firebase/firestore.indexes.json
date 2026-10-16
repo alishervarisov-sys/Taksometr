@@ -1,6 +1,14 @@
 {
   "indexes": [
     {
+      "collectionGroup": "courierApplications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "submittedAt", "order": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "deliveries",
       "queryScope": "COLLECTION",
       "fields": [
@@ -192,6 +200,23 @@
     }
   ],
   "fieldOverrides": [
+    {
+      "collectionGroup": "courierOtpChallenges",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "courierOtpLimits",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "photos",
+      "fieldPath": "jpeg",
+      "indexes": []
+    },
     {
       "collectionGroup": "points",
       "fieldPath": "expireAt",

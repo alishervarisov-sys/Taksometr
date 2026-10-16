@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 interface AuthRepository {
     suspend fun login(login: String, password: String): Resource<User>
+    /** Adopts only the courier document belonging to the verified Firebase UID. */
+    suspend fun resumeSmsLogin(): Resource<User>
     suspend fun logout()
     fun getCurrentUser(): Flow<User?>
     fun isLoggedIn(): Boolean

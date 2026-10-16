@@ -4,6 +4,7 @@
   "description": "Cloud Functions for ZaKi Taksometr",
   "scripts": {
     "build": "tsc",
+    "test:onboarding:emulator": "npm run build && firebase emulators:exec --only firestore --project demo-zaki-onboarding --config ../confirmation-test.firebase.json \"node lib/courier-onboarding-emulator-test.js\"",
     "test:operations": "npm run build && node lib/operations-self-test.js",
     "test:operations:emulator": "npm run build && firebase emulators:exec --only firestore --project demo-zaki-operations --config ../confirmation-test.firebase.json \"node lib/operations-emulator-test.js\"",
     "test:dispatch": "npm run build && node lib/dispatch/dispatch-self-test.js",
