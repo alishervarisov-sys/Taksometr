@@ -1,9 +1,9 @@
 #ifndef MyAppVersion
-  #define MyAppVersion "1.3.2"
+  #define MyAppVersion "1.3.3"
 #endif
 
 #ifndef MyAppSource
-  #define MyAppSource "..\release\ZaKi-Admin-Windows-1.3.2"
+  #define MyAppSource "..\release\ZaKi-Admin-Windows-1.3.3"
 #endif
 
 [Setup]

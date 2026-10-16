@@ -125,8 +125,10 @@ before relying on the older delivery-chain documentation.
   Cached/missing offline snapshots cannot remove pending creations. Cancellation
   push also reconciles status; the tracker stops or switches with the Room list.
   `ADMIN_DELIVERY_CANCELLED` uses data-only FCM via `sendCourierNotification`
-  and `retryCourierNotifications`; deploy those Functions and update Android for
-  background push reconciliation. These source changes are not yet deployed.
+  and `retryCourierNotifications`; both Functions were deployed on 2026-10-16
+  and verified ACTIVE. Android changes passed all 32 JVM tests, assembleDebug
+  and lintDebug; they are included in published APK 1.10.12 (versionCode 34).
+  Couriers need this Android update for full cancellation reconciliation.
 - Push messages: `ZaKiFirebaseMessagingService.kt`
 - Device restart recovery: `BootReceiver.kt`
 - Tracking startup/recovery: `service/TrackingController.kt`, `TrackingStartPolicy.kt`;
@@ -265,7 +267,7 @@ returned a valid road route. `settings/smartDispatch.enabled` remains false,
 preserving the administrator's existing switch; the timeout remains 20 seconds.
 Real courier-device FCM delivery still needs device verification.
 
-The 2026-10-16 release uses web bundle `index-w_y6-NGs.js`, also embedded in
+The initial 2026-10-16 release uses web bundle `index-w_y6-NGs.js`, also embedded in
 Android 1.10.11 (versionCode 33) and Windows 1.3.2. Android's package remains
 `com.zaki.taksometr`; its verified signer SHA-256 matches 1.10.9:
 `406a5c0a9fd5df9d84d4befde7bb7a777b07de6a16ee6f1684a29db91fb9adf4`.
@@ -287,6 +289,18 @@ SHA-256 comparison against local release files. APK SHA-256 is
 Windows installer SHA-256 is
 `8e7642fb431fec65addf18933e7e09adbd90ca50347a81dc320a58603a177155`.
 Local build/deploy logs and verification reports live in ignored `.release/`.
+
+Android 1.10.12 (versionCode 34) was published on 2026-10-16 with cancellation
+reconciliation and the fix that preserves running waiting when returning from
+an order to Home. All 32 JVM tests and `assembleRelease` passed. The package and
+signer match 1.10.11 (code 33), supporting an in-place update; device installation
+was not tested. Downloads are `/downloads/ZaKi-Taksometr-v1.10.12-release-SIGNED.apk`
+and `/downloads/ZaKi-Taksometr-latest.apk` on `https://zakitaksometr.web.app`.
+Both published files passed full SHA-256 verification:
+`2582eb2b68c601949f74b5bda16b1af866e5dec2d7096e89eff64a4d5354a66c`.
+The APK-only Hosting release preserved all other live paths and configuration.
+The local signed APK is at the repository root, with copies in
+`firebase/hosting/downloads/`; release reports are in `.release/`.
 
 `functions/src/courier-capacity.ts` serializes delivery/chain admissions through
 server-only `courierWorkLocks/{courierId}` documents. Creating, accepting,
@@ -458,7 +472,7 @@ Windows source is `windows/ZaKi.Dispatcher/`:
 - `installer/ZaKi-Admin-Windows.iss`: Windows installer definition
 - `build-installer.ps1`: publishes the app and produces the installer
 
-Version 1.3.2 keeps running in the tray when its main window is closed. Tray
+Version 1.3.3 keeps running in the tray when its main window is closed. Tray
 actions open the panel/requests, test Windows notifications, or exit fully.
 The installer offers background startup (`--background`) at Windows login.
 WebView2 receives `window.zakiDesktopNotifications`; native notification clicks
@@ -466,14 +480,23 @@ open `/commission?requestId=...`. Web/native logout stops monitoring and clears
 that administrator's notification history. Delivery uses native polling, not
 FCM Web Push, and requires the background process and an internet connection.
 The release script builds current web sources before embedding `webadmin.zip`.
-Windows 1.3.2 installer output is
-`windows/release/installer/ZaKi-Admin-Windows-Setup-1.3.2.exe`; the distribution copy
-is `firebase/hosting/downloads/ZaKi-Admin-Windows-Setup-1.3.2.exe`.
+Windows 1.3.3 installer output is
+`windows/release/installer/ZaKi-Admin-Windows-Setup-1.3.3.exe`; the distribution copy
+is `firebase/hosting/downloads/ZaKi-Admin-Windows-Setup-1.3.3.exe`.
 It embeds the CRM, dispatcher requests and current Smart Dispatch panel. The tray
 version comes from the assembly version. Package extraction, SQLite,
 notification display/history and notification action checks passed. Background
-Windows toasts still monitor balance requests only. The 1.3.0 download is kept
-for compatibility with existing links.
+Windows toasts still monitor balance requests only. Previous 1.3.0–1.3.2 downloads
+are kept for compatibility with existing links. Version 1.3.3 packages the current
+web panel (`index-w_y6-NGs.js`); package extraction/SQLite and notification-state
+checks passed. Release logs and hash checks are in
+`.release/cancellation-2026-10-16/`. Installer SHA-256:
+`0fc44c3908ab9fc20b9d56040292113d9d7054f4aae0fbf6adaf98fa95cb888c`.
+Hosting was republished on 2026-10-16 at `https://zakitaksometr.web.app` with
+the 1.3.3 installer. Published HTML, JS and installer passed full SHA-256 checks;
+all four existing APK downloads matched their pre-deploy hashes. Earlier Windows
+installers remain available. No APK build, signing or Android asset update was
+performed in this deployment.
 Web staging output stays in `windows/release/webadmin-<version>/`, keeping the
 installer download out of the embedded archive. A web rebuild empties Hosting;
 copy release downloads back into Hosting before deploying a later web version.
