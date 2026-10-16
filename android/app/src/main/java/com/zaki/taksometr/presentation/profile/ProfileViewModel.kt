@@ -170,7 +170,8 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun loadTransferRecipients() {
-        if (_state.value.isLoadingTransferRecipients) return
+        if (_state.value.user?.balanceTransferEnabled != true ||
+            _state.value.isLoadingTransferRecipients) return
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 isLoadingTransferRecipients = true,
@@ -210,7 +211,8 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun transferBalance(recipientId: String, amountText: String) {
-        if (_state.value.isTransferring) return
+        if (_state.value.user?.balanceTransferEnabled != true ||
+            _state.value.isTransferring) return
         val amount = amountText.trim().replace(',', '.').toDoubleOrNull()
         if (amount == null) {
             _state.value = _state.value.copy(

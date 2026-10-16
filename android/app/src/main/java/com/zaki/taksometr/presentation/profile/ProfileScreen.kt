@@ -55,6 +55,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val balanceTransferEnabled = state.user?.balanceTransferEnabled == true
     val context = LocalContext.current
     var showLogoutDialog by remember { mutableStateOf(false) }
     var showTopUpDialog by rememberSaveable { mutableStateOf(openTopUpInitially) }
@@ -105,8 +106,8 @@ fun ProfileScreen(
         }
     }
 
-    LaunchedEffect(state.user?.balanceTransferEnabled) {
-        if (state.user?.balanceTransferEnabled == false) {
+    LaunchedEffect(balanceTransferEnabled) {
+        if (!balanceTransferEnabled) {
             showTransferDialog = false
             transferMenuExpanded = false
             selectedTransferRecipient = null
@@ -341,7 +342,7 @@ fun ProfileScreen(
                             value = state.user?.login ?: ""
                         )
                     }
-                    if (state.user?.balanceTransferEnabled == true) {
+                    if (balanceTransferEnabled) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = {
@@ -535,7 +536,7 @@ fun ProfileScreen(
     }
 
 
-    if (showTransferDialog) {
+    if (showTransferDialog && balanceTransferEnabled) {
         AlertDialog(
             onDismissRequest = {
                 if (!state.isTransferring) {
