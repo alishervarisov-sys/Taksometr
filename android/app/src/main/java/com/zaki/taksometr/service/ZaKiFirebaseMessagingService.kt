@@ -99,23 +99,28 @@ class ZaKiFirebaseMessagingService : FirebaseMessagingService() {
                 val body  = message.data["body"]  ?: message.notification?.body  ?: "Вам предложен заказ"
                 showNotification(title, body, ZaKiApp.NEW_ORDER_CHANNEL_ID)
             }
-            "ADMIN_ORDER_UPDATED" -> {
+            "ADMIN_ORDER_UPDATED", "ADMIN_DELIVERY_CANCELLED" -> {
                 val deliveryId = message.data["deliveryId"]
                 CoroutineScope(Dispatchers.IO).launch {
-                    // Pull the edited addresses/phone/type into Room immediately.
-                    // The active screen observes Room, so its map and geofence
-                    // switch to the corrected order without an app restart.
+                    val previousId = deliveryRepository.getCurrentActiveDeliveryId()
+                    // Status reconciliation updates Room and promotes a remaining order.
                     if (!deliveryId.isNullOrEmpty()) {
                         deliveryRepository.syncDeliveryStatusFromFirestore(deliveryId)
                     }
-                    deliveryRepository.syncRemoteActiveDelivery()
-                    // Reload the tracking service's in-memory route/type state.
-                    // In particular, a changed pickup resets the old distance
-                    // anchor before GPS points for the new pickup are counted.
-                    LocationTrackingService.refreshFromPush(this@ZaKiFirebaseMessagingService)
+                    if (type == "ADMIN_ORDER_UPDATED") {
+                        deliveryRepository.syncRemoteActiveDelivery()
+                        // An edited pickup/type needs the in-memory route state reloaded.
+                        LocationTrackingService.refreshFromPush(this@ZaKiFirebaseMessagingService)
+                    } else if (previousId != deliveryRepository.getCurrentActiveDeliveryId()) {
+                        // Cancelling a paused order must not re-anchor the current meter.
+                        LocationTrackingService.refreshFromPush(this@ZaKiFirebaseMessagingService)
+                    }
                 }
-                val title = message.data["title"] ?: message.notification?.title ?: "Заказ изменён"
-                val body = message.data["body"] ?: message.notification?.body ?: "Диспетчер обновил данные заказа"
+                val cancelled = type == "ADMIN_DELIVERY_CANCELLED"
+                val title = message.data["title"] ?: message.notification?.title
+                    ?: if (cancelled) "Заказ отменён администратором" else "Заказ изменён"
+                val body = message.data["body"] ?: message.notification?.body
+                    ?: if (cancelled) "Диспетчер отменил заказ" else "Диспетчер обновил данные заказа"
                 showNotification(title, body)
             }
             "WINNER_ANNOUNCEMENT" -> {

@@ -6,6 +6,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
 import com.google.firebase.functions.FirebaseFunctions
 import com.zaki.taksometr.data.local.dao.DeliveryDao
 import com.zaki.taksometr.data.local.dao.PendingCompletionDao
@@ -28,8 +32,16 @@ import com.zaki.taksometr.util.LocationUtils
 import com.zaki.taksometr.util.Resource
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -67,6 +79,34 @@ class DeliveryRepositoryImpl @Inject constructor(
 
     private val userId: String
         get() = prefs.getString(Constants.PREF_USER_ID, "") ?: ""
+
+    private val statusScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val activeFlows = mutableMapOf<String, Flow<List<Delivery>>>()
+    private val statusSync by lazy {
+        ActiveDeliveryStatusSync(deliveryDao,
+            hasPendingOperation = { pendingOperationDao.getById(it) != null },
+            deleteRoute = { routePointDao.deleteByDeliveryId(it) },
+            currentId = { getCurrentActiveDeliveryId() },
+            selectCurrent = { remaining ->
+                prefs.edit().apply {
+                    if (remaining == null) remove(Constants.PREF_ACTIVE_DELIVERY_ID)
+                    else putString(Constants.PREF_ACTIVE_DELIVERY_ID, remaining.id)
+                    val onTheWay = remaining?.onTheWayStartedAt
+                    if (onTheWay != null) putLong(Constants.PREF_ON_THE_WAY_STARTED_AT, onTheWay)
+                    else remove(Constants.PREF_ON_THE_WAY_STARTED_AT)
+                }.apply()
+            })
+    }
+
+    private suspend fun applyRemoteStatus(doc: DocumentSnapshot, courierId: String) {
+        if (userId != courierId) return
+        statusSync.apply(doc.id, courierId, ActiveDeliveryStatusSync.RemoteStatus(
+            exists = doc.exists(), courierId = doc.getString("courierId"),
+            status = doc.getString("status"), endTime = doc.getLong("endTime"),
+            cost = doc.getDouble("cost"), distanceMeters = doc.getDouble("distanceMeters"),
+            adminOrderStage = doc.getString("adminOrderStage")
+        ))
+    }
 
     override suspend fun createDelivery(clientPhone: String, deliveryType: String): Resource<Delivery> {
         // Offline: don't block the courier. Create the delivery locally with a
@@ -765,15 +805,48 @@ class DeliveryRepositoryImpl @Inject constructor(
         // Return the delivery whose meter is currently running (the one stored in
         // PREF_ACTIVE_DELIVERY_ID). Fall back to the first active one if the pref
         // is missing/stale (e.g. after completing the previous current delivery).
-        return deliveryDao.getActiveDeliveries(userId).map { list ->
+        return getActiveDeliveries().map { list ->
             val currentId = prefs.getString(Constants.PREF_ACTIVE_DELIVERY_ID, "") ?: ""
             val current = list.firstOrNull { it.id == currentId } ?: list.firstOrNull()
-            current?.toDelivery()
+            current
         }
     }
 
     override fun getActiveDeliveries(): Flow<List<Delivery>> {
-        return deliveryDao.getActiveDeliveries(userId).map { list -> list.map { it.toDelivery() } }
+        val courierId = userId
+        return synchronized(activeFlows) {
+            activeFlows.getOrPut(courierId) {
+                channelFlow {
+                    val listeners = mutableMapOf<String, ListenerRegistration>()
+                    try {
+                        deliveryDao.getActiveDeliveries(courierId).collect { local ->
+                            val ids = local.map { it.id }.toSet()
+                            (listeners.keys - ids).forEach { listeners.remove(it)?.remove() }
+                            for (id in ids - listeners.keys) {
+                                listeners[id] = firestore.collection(Constants.COLLECTION_DELIVERIES)
+                                    .document(id).addSnapshotListener(MetadataChanges.INCLUDE) { doc, error ->
+                                        if (error != null) {
+                                            android.util.Log.w("DeliveryRepo", "Active status listener failed: $id", error)
+                                        } else if (doc != null && !doc.metadata.isFromCache &&
+                                            !doc.metadata.hasPendingWrites()) {
+                                            launch {
+                                                try { applyRemoteStatus(doc, courierId) }
+                                                catch (e: CancellationException) { throw e }
+                                                catch (e: Exception) {
+                                                    android.util.Log.e("DeliveryRepo", "Active status sync failed: $id", e)
+                                                }
+                                            }
+                                        }
+                                    }
+                            }
+                            send(local.map { it.toDelivery() })
+                        }
+                    } finally {
+                        listeners.values.forEach { it.remove() }
+                    }
+                }.shareIn(statusScope, SharingStarted.WhileSubscribed(5_000, 0), replay = 1)
+            }
+        }
     }
 
     override fun getCurrentActiveDeliveryId(): String {
@@ -889,19 +962,34 @@ class DeliveryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun syncRemoteActiveDelivery(): Resource<Delivery?> {
+        val courierId = userId
         return try {
             // Fetch up to the concurrency limit of active deliveries and mirror
             // them locally so both a current and a paused order survive an app
             // restart / re-login.
             val snapshot = firestore.collection(Constants.COLLECTION_DELIVERIES)
-                .whereEqualTo("courierId", userId)
+                .whereEqualTo("courierId", courierId)
                 .whereEqualTo("status", "IN_PROGRESS")
                 .limit(Constants.MAX_CONCURRENT_DELIVERIES.toLong())
-                .get()
+                .get(Source.SERVER)
                 .await()
 
+            if (userId != courierId) return Resource.Success(null)
+
             val remote = snapshot.documents.mapNotNull { runCatching { it.toDeliveryModel() }.getOrNull() }
+            // An IN_PROGRESS query excludes cancellations/reassignments. Reconcile
+            // those local rows by document; an empty query alone proves nothing offline.
+            val remoteIds = remote.map { it.id }.toSet()
+            deliveryDao.getActiveDeliveriesSync(courierId).filter { it.id !in remoteIds }.forEach {
+                syncDeliveryStatusFromFirestore(it.id)
+            }
             if (remote.isEmpty()) {
+                // Also clear a restored preference whose local row no longer exists.
+                // A queued offline creation remains active locally and keeps its selection.
+                if (userId == courierId && deliveryDao.getActiveDeliveriesSync(courierId).isEmpty()) {
+                    prefs.edit().remove(Constants.PREF_ACTIVE_DELIVERY_ID)
+                        .remove(Constants.PREF_ON_THE_WAY_STARTED_AT).apply()
+                }
                 return Resource.Success(null)
             }
 
@@ -1206,10 +1294,7 @@ class DeliveryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateDistance(deliveryId: String, distanceMeters: Double) {
-        val entity = deliveryDao.getById(deliveryId)
-        entity?.let {
-            deliveryDao.update(it.copy(distanceMeters = distanceMeters))
-        }
+        deliveryDao.updateActiveDistance(deliveryId, distanceMeters)
     }
 
         override fun getTodayStats(courierId: String): Flow<TodayStats> {
@@ -1233,11 +1318,14 @@ class DeliveryRepositoryImpl @Inject constructor(
         android.util.Log.d("DeliveryRepo", "=== SYNC DELIVERY STATUS ===")
         android.util.Log.d("DeliveryRepo", "deliveryId=$deliveryId")
         
+        val courierId = userId
         return try {
             val doc = firestore.collection(Constants.COLLECTION_DELIVERIES)
                 .document(deliveryId)
-                .get()
+                .get(Source.SERVER)
                 .await()
+
+            applyRemoteStatus(doc, courierId)
             
             if (!doc.exists()) {
                 android.util.Log.w("DeliveryRepo", "Delivery $deliveryId not found in Firestore!")
@@ -1250,47 +1338,15 @@ class DeliveryRepositoryImpl @Inject constructor(
                     val localEntity = deliveryDao.getById(deliveryId)
                     return Resource.Success(localEntity?.toDelivery())
                 }
-                // Delete from local and clear prefs
-                deliveryDao.deleteById(deliveryId)
-                prefs.edit().remove(Constants.PREF_ACTIVE_DELIVERY_ID).apply()
                 return Resource.Success(null)
             }
             
             val firestoreStatus = doc.getString("status") ?: "COMPLETED"
             android.util.Log.d("DeliveryRepo", "Firestore status: $firestoreStatus")
             
-            val localEntity = deliveryDao.getById(deliveryId)
-
-            // The dispatcher may have reassigned this active order. Remove it
-            // from the previous courier immediately instead of leaving a stale
-            // local IN_PROGRESS order running on that device.
             val firestoreCourierId = doc.getString("courierId") ?: ""
-            if (localEntity != null && firestoreCourierId != userId) {
-                deliveryDao.deleteById(deliveryId)
-                routePointDao.deleteByDeliveryId(deliveryId)
-                if (getCurrentActiveDeliveryId() == deliveryId) {
-                    prefs.edit()
-                        .remove(Constants.PREF_ACTIVE_DELIVERY_ID)
-                        .remove(Constants.PREF_ON_THE_WAY_STARTED_AT)
-                        .apply()
-                }
+            if (firestoreCourierId != courierId || userId != courierId) {
                 return Resource.Success(null)
-            }
-            
-            if (firestoreStatus != "IN_PROGRESS" && localEntity?.status == "IN_PROGRESS") {
-                // Stale delivery - update local
-                android.util.Log.d("DeliveryRepo", "Local status is stale. Updating to: $firestoreStatus")
-                
-                deliveryDao.update(localEntity.copy(
-                    status = firestoreStatus,
-                    cost = doc.getDouble("cost") ?: localEntity.cost,
-                    distanceMeters = doc.getDouble("distanceMeters") ?: localEntity.distanceMeters,
-                    endTime = doc.getLong("endTime"),
-                    isSynced = true
-                ))
-                
-                // Clear active delivery
-                prefs.edit().remove(Constants.PREF_ACTIVE_DELIVERY_ID).apply()
             }
             
             val delivery = if (doc.exists()) {
@@ -1318,17 +1374,7 @@ class DeliveryRepositoryImpl @Inject constructor(
     override suspend fun clearStaleActiveDelivery() {
         android.util.Log.d("DeliveryRepo", "=== CLEAR STALE ACTIVE DELIVERY ===")
         try {
-            val activeId = prefs.getString(Constants.PREF_ACTIVE_DELIVERY_ID, "")
-            if (!activeId.isNullOrEmpty()) {
-                val result = syncDeliveryStatusFromFirestore(activeId)
-                if (result is Resource.Success && (result.data == null || result.data?.status != DeliveryStatus.IN_PROGRESS)) {
-                    deliveryDao.deleteById(activeId)
-                    routePointDao.deleteByDeliveryId(activeId)
-                    prefs.edit().remove(Constants.PREF_ACTIVE_DELIVERY_ID).apply()
-                    android.util.Log.d("DeliveryRepo", "Cleared stale active delivery: $activeId")
-                }
-            }
-
+            // Reconcile every local active order, including the paused one.
             val remote = syncRemoteActiveDelivery()
             if (remote is Resource.Success && remote.data != null) {
                 android.util.Log.d("DeliveryRepo", "Synced remote active delivery: ${remote.data.id}")

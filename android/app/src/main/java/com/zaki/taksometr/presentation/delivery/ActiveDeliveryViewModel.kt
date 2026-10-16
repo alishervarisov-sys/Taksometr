@@ -42,6 +42,7 @@ data class PendingOrderInfo(
 )
 
 data class ActiveDeliveryState(
+    val hasLoadedDeliveries: Boolean = false,
     val delivery: Delivery? = null,
     val routePoints: List<GeoPoint> = emptyList(),
     val currentLocation: GeoPoint? = null,
@@ -122,6 +123,7 @@ class ActiveDeliveryViewModel @Inject constructor(
                 val paused = list.firstOrNull { it.id != current?.id }
                 log("observeDeliveries: active=${list.size}, current=${current?.id}, paused=${paused?.id}")
                 _state.value = _state.value.copy(
+                    hasLoadedDeliveries = true,
                     delivery = current,
                     pausedDelivery = paused,
                     activeCount = list.size,
@@ -249,25 +251,6 @@ class ActiveDeliveryViewModel @Inject constructor(
             } else {
                 deliveryRepository.setDeliveryWaiting(currentId, startWaiting)
             }
-        }
-    }
-
-    /**
-     * Leaving the delivery screen must never leave a waiting timer running in
-     * the background. Freeze it first, then navigate. The locally persisted
-     * value makes the button return to "Start waiting" immediately; marketplace
-     * orders also reconcile the same stop with the server for the admin view.
-     */
-    fun stopWaitingBeforeExit(onStopped: () -> Unit) {
-        val current = _state.value.delivery
-        viewModelScope.launch {
-            if (current?.waitingStartedAt != null) {
-                deliveryRepository.setDeliveryWaiting(current.id, false)
-                if (current.orderKind == "MARKETPLACE") {
-                    launch { deliveryRepository.updateMarketplaceDeliveryStage(current.id, null, "STOP") }
-                }
-            }
-            onStopped()
         }
     }
 

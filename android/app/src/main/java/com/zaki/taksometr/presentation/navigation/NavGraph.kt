@@ -1,6 +1,7 @@
 package com.zaki.taksometr.presentation.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation.NavHostController
@@ -221,6 +222,10 @@ fun ActiveDeliveryScreenRouter(
     val state by viewModel.state.collectAsState()
     val delivery = state.delivery
 
+    LaunchedEffect(state.hasLoadedDeliveries, delivery, state.isCompleting) {
+        if (state.hasLoadedDeliveries && delivery == null && !state.isCompleting) onBack()
+    }
+
     // Marketplace deliveries have their own operational flow: the courier
     // needs the map, pickup/destination details, item comment, and staged
     // handoff controls. A Motorol food order has a fixed delivery fee, but it
@@ -235,13 +240,13 @@ fun ActiveDeliveryScreenRouter(
     if (useFixedScreen) {
         FixedPriceDeliveryScreen(
             onDeliveryComplete = onDeliveryComplete,
-            onBack = { viewModel.stopWaitingBeforeExit(onBack) },
+            onBack = onBack,
             viewModel = viewModel
         )
     } else {
         ActiveDeliveryScreen(
             onDeliveryComplete = onDeliveryComplete,
-            onBack = { viewModel.stopWaitingBeforeExit(onBack) },
+            onBack = onBack,
             viewModel = viewModel
         )
     }

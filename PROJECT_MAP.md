@@ -118,6 +118,15 @@ before relying on the older delivery-chain documentation.
 - Whole-shift breadcrumbs: `service/ShiftTrackingService.kt`
 - Retry/offline work: `CompletionSyncWorker.kt`, `OperationSyncWorker.kt`,
   `RouteSyncWorker.kt`
+- Active order status: `DeliveryRepositoryImpl.getActiveDeliveries` shares
+  per-document Firestore subscriptions across screens and the foreground tracker.
+  `data/repository/ActiveDeliveryStatusSync.kt` applies authoritative terminal,
+  missing and reassigned states to Room and selects a remaining active order.
+  Cached/missing offline snapshots cannot remove pending creations. Cancellation
+  push also reconciles status; the tracker stops or switches with the Room list.
+  `ADMIN_DELIVERY_CANCELLED` uses data-only FCM via `sendCourierNotification`
+  and `retryCourierNotifications`; deploy those Functions and update Android for
+  background push reconciliation. These source changes are not yet deployed.
 - Push messages: `ZaKiFirebaseMessagingService.kt`
 - Device restart recovery: `BootReceiver.kt`
 - Tracking startup/recovery: `service/TrackingController.kt`, `TrackingStartPolicy.kt`;
@@ -131,6 +140,9 @@ before relying on the older delivery-chain documentation.
   meter handoff before navigation; Home refreshes the current selection on resume.
   The active-delivery screen no longer shows a second-order resume banner;
   accepted-order cards hide the destination row when no address or map point is set.
+  Returning from a delivery to Home only navigates: it preserves the current
+  order, pause state and running waiting timer. Pausing and meter handoff require
+  the courier's explicit action.
   New offers remain visible at capacity, with acceptance disabled and a completion hint.
 
 Important values in `Constants.kt`: delivery location every 3 seconds, shift
@@ -503,6 +515,9 @@ accuracy, stale fixes and uncertainty at the pickup-radius boundary.
 For tracking changes, run `lintDebug` and the device scenarios in
 `android/TRACKING_RECOVERY_CHECKLIST.md`; JVM tests cannot verify OS foreground
 service exemptions or real GPS delivery.
+`data/repository/ActiveDeliveryStatusSyncTest.kt` covers cancellation of current
+and paused orders, concurrent duplicate events, reassignment, offline creation,
+and preservation of queued completions.
 
 ### Admin panel
 

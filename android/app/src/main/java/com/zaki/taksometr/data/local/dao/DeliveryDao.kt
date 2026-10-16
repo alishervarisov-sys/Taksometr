@@ -13,6 +13,10 @@ interface DeliveryDao {
     @Update
     suspend fun update(delivery: DeliveryEntity)
 
+    // A GPS write must never restore an old IN_PROGRESS copy after cancellation.
+    @Query("UPDATE deliveries SET distanceMeters = :distanceMeters WHERE id = :id AND status = 'IN_PROGRESS'")
+    suspend fun updateActiveDistance(id: String, distanceMeters: Double)
+
     @Delete
     suspend fun delete(delivery: DeliveryEntity)
 

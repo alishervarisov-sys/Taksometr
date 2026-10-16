@@ -3392,7 +3392,9 @@ async function deliverOutboxNotification(
   return sendPushToCourier(
     courierData,
     {title: data.title, body: data.body, data: payloadData},
-    {withSystemNotification: !["LOW_BALANCE", "BALANCE_RECOVERED", "BALANCE_TOP_UP"].includes(data.type)}
+    // Cancellation must reach onMessageReceived in the background so Android
+    // reconciles Room and stops/switches the meter, then displays the alert itself.
+    {withSystemNotification: !["LOW_BALANCE", "BALANCE_RECOVERED", "BALANCE_TOP_UP", "ADMIN_DELIVERY_CANCELLED"].includes(data.type)}
   );
 }
 

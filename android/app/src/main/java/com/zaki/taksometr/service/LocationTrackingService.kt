@@ -57,6 +57,7 @@ class LocationTrackingService : Service() {
     private var lastValidTimestamp: Long? = null
     private var loadedDeliveryId: String? = null
     private var deliveryStateJob: Job? = null
+    private var activeOrdersJob: Job? = null
     private var stateReady = false
     private var totalDistance: Double = 0.0
     private var isMarketplaceOrder: Boolean = false
@@ -128,6 +129,20 @@ class LocationTrackingService : Service() {
             return false
         }
         runningService = WeakReference(this)
+        if (activeOrdersJob == null) {
+            // Keep server-status subscriptions alive with the foreground tracker,
+            // including when the courier locks the phone or leaves the order screen.
+            activeOrdersJob = serviceScope.launch(Dispatchers.Main) {
+                deliveryRepository.getActiveDeliveries().collect { active ->
+                    if (active.isEmpty()) {
+                        TrackingController.clearPending(this@LocationTrackingService, TrackingKind.DELIVERY)
+                        stopTracking()
+                    } else if (active.any { it.id == deliveryId } && loadedDeliveryId != deliveryId) {
+                        switchTracking()
+                    }
+                }
+            }
+        }
         if (wakeLock == null) acquireWakeLock()
 
         // Load the state of whichever delivery is currently active (gap-aware).
@@ -307,7 +322,8 @@ class LocationTrackingService : Service() {
         }
 
         val currentDeliveryId = deliveryId
-        if (currentDeliveryId.isEmpty()) return
+        // A server cancellation may select another order before its tracker is reloaded.
+        if (currentDeliveryId.isEmpty() || currentDeliveryId != loadedDeliveryId) return
         // Check every accurate fix, including stationary ones that the route
         // recorder discards. The courier may already be standing at pickup.
         maybeStartMarketplaceTrip(currentDeliveryId, newPoint)
@@ -334,15 +350,15 @@ class LocationTrackingService : Service() {
         lastValidTimestamp = newPoint.timestamp
 
         val pointToStore = if (isGapAnchor) newPoint.copy(isGap = true) else newPoint
+        val recordedDistance = totalDistance
 
         serviceScope.launch {
+            if (deliveryDao.getById(currentDeliveryId)?.status != "IN_PROGRESS") return@launch
             routePointDao.insert(
                 RoutePointEntity.fromGeoPoint(pointToStore, currentDeliveryId)
             )
 
-            deliveryDao.getById(currentDeliveryId)?.let { entity ->
-                deliveryDao.update(entity.copy(distanceMeters = totalDistance))
-            }
+            deliveryDao.updateActiveDistance(currentDeliveryId, recordedDistance)
 
             updateCourierLocationInFirestore(newPoint)
             updateDeliveryMeterInFirestore(currentDeliveryId)
@@ -537,6 +553,8 @@ class LocationTrackingService : Service() {
         if (runningService?.get() === this) runningService = null
         stateReady = false
         deliveryStateJob?.cancel()
+        activeOrdersJob?.cancel()
+        activeOrdersJob = null
         widgetTimerJob?.cancel()
         clearWidget()
         locationCallback?.let {
@@ -657,6 +675,11 @@ class LocationTrackingService : Service() {
         /** Push messages may refresh an existing tracker, never create one from the background. */
         fun refreshFromPush(context: Context) {
             TrackingController.onMain {
+                if (!TrackingController.isNeeded(context, TrackingKind.DELIVERY)) {
+                    TrackingController.clearPending(context, TrackingKind.DELIVERY)
+                    runningService?.get()?.stopTracking()
+                    return@onMain
+                }
                 val service = runningService?.get()
                 if (service != null) service.switchTracking(TrackingStartSource.PUSH)
                 else TrackingController.defer(context, TrackingKind.DELIVERY, TrackingStartSource.PUSH, "push_waiting_for_app")
