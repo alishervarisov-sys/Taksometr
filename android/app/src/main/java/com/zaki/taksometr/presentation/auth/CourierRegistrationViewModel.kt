@@ -60,7 +60,7 @@ class CourierRegistrationViewModel @Inject constructor(
         }
     }
     private suspend fun call(name: String, data: Map<String, Any> = emptyMap()): Map<*, *> =
-        functions.getHttpsCallable(name).call(data).await().data as? Map<*, *> ?: error("Некорректный ответ сервера")
+        functions.getHttpsCallable(name).call(data).await().getData() as? Map<*, *> ?: error("Некорректный ответ сервера")
 
     private fun work(block: suspend () -> Unit) {
         if (mutable.value.loading) return

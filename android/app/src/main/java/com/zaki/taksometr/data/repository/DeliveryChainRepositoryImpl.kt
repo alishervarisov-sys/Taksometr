@@ -185,7 +185,7 @@ class DeliveryChainRepositoryImpl @Inject constructor(
             val result = functions.getHttpsCallable("completeChainDelivery").call(data).await()
 
             @Suppress("UNCHECKED_CAST")
-            val resp = result.data as Map<String, Any>
+            val resp = result.getData() as Map<String, Any>
             val cost = (resp["cost"] as? Number)?.toDouble() ?: 0.0
             val dist = (resp["distanceMeters"] as? Number)?.toDouble() ?: 0.0
 

@@ -447,6 +447,10 @@ fun ProfileScreen(
                 }
             }
 
+            item {
+                com.zaki.taksometr.presentation.components.PrivacyActions()
+            }
+
             // Logout button
             item {
                 Spacer(modifier = Modifier.height(8.dp))

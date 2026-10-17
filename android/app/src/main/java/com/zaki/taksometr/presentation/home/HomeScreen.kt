@@ -83,6 +83,31 @@ fun HomeScreen(
 
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val privacyPrefs = remember(context) {
+        context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+    }
+    var locationDisclosureAccepted by remember {
+        mutableStateOf(privacyPrefs.getBoolean(Constants.PREF_LOCATION_DISCLOSURE_ACCEPTED, false))
+    }
+    // Consent precedes both Android permission requests and the tracking effects below.
+    if (!locationDisclosureAccepted) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Местоположение во время работы", style = MaterialTheme.typography.headlineSmall)
+            Text("ZaKi собирает данные о местоположении, чтобы диспетчер мог распределять заказы и видеть маршрут курьера, а приложение — рассчитывать путь и стоимость доставки. Сбор продолжается во время смены и активной доставки, даже когда приложение закрыто или не используется.")
+            Text("Координаты передаются на сервер ZaKi и доступны диспетчеру. При отслеживании отображается постоянное уведомление. Чтобы остановить сбор, завершите активную доставку и выключите смену. Разрешение «Всегда» запрашивается отдельно и нужно для восстановления отслеживания после перезагрузки.")
+            com.zaki.taksometr.presentation.components.PrivacyActions()
+            Button(onClick = {
+                privacyPrefs.edit().putBoolean(Constants.PREF_LOCATION_DISCLOSURE_ACCEPTED, true).apply()
+                locationDisclosureAccepted = true
+            }) { Text("Согласен, продолжить") }
+            TextButton(onClick = onProfileClick) { Text("Не сейчас — открыть профиль") }
+        }
+        return
+    }
+
     val locationPermissions = rememberMultiplePermissionsState(
         permissions = listOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -96,9 +121,9 @@ fun HomeScreen(
         rememberPermissionState(Manifest.permission.POST_NOTIFICATIONS)
     } else null
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(locationPermissions.allPermissionsGranted) {
         notificationPermission?.let {
-            if (!it.status.isGranted) it.launchPermissionRequest()
+            if (locationPermissions.allPermissionsGranted && !it.status.isGranted) it.launchPermissionRequest()
         }
     }
 
@@ -217,6 +242,7 @@ fun HomeScreen(
                         Text(str(Strings.enableGPS))
                     }
                 }
+                TextButton(onClick = onProfileClick) { Text("Открыть профиль и настройки") }
             }
         }
         return

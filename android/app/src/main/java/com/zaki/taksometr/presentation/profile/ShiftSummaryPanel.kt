@@ -39,7 +39,7 @@ class ShiftSummaryViewModel @Inject constructor(private val functions: FirebaseF
             _state.value = ShiftSummaryState(day = day, summary = _state.value.summary.takeIf { _state.value.day == day }, loading = true)
             try {
                 val result = functions.getHttpsCallable("getCourierDaySummary").call(mapOf("courierId" to prefs.getString(Constants.PREF_USER_ID, ""), "day" to day)).await()
-                _state.value = ShiftSummaryState(day = day, summary = result.data as? Map<*, *>)
+                _state.value = ShiftSummaryState(day = day, summary = result.getData() as? Map<*, *>)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { _state.value = _state.value.copy(loading = false, error = e.localizedMessage ?: "Не удалось загрузить итог дня") }
         }

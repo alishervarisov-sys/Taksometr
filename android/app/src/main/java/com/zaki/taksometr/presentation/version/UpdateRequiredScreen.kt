@@ -94,7 +94,7 @@ fun UpdateRequiredScreen(config: AppVersionConfig?) {
             Spacer(modifier = Modifier.height(40.dp))
 
             Button(
-                onClick = { openUpdateLink(context, config?.updateUrl) },
+                onClick = { openUpdateLink(context) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
@@ -110,9 +110,9 @@ fun UpdateRequiredScreen(config: AppVersionConfig?) {
     }
 }
 
-private fun openUpdateLink(context: android.content.Context, url: String?) {
-    val link = url?.takeIf { it.isNotBlank() }
-        ?: "https://zakitaksometr.web.app/"
+private fun openUpdateLink(context: android.content.Context) {
+    // Store builds must update through Google Play, regardless of a legacy APK URL on the server.
+    val link = "https://play.google.com/store/apps/details?id=${context.packageName}"
     try {
         context.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(link)).apply {

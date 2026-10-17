@@ -134,7 +134,7 @@ class DeliveryRepositoryImpl @Inject constructor(
                 .await()
 
             @Suppress("UNCHECKED_CAST")
-            val responseData = result.data as Map<String, Any>
+            val responseData = result.getData() as Map<String, Any>
             android.util.Log.d("DeliveryRepo", "createDelivery response: $responseData")
 
             val deliveryId = responseData["deliveryId"] as String
@@ -363,7 +363,7 @@ class DeliveryRepositoryImpl @Inject constructor(
                 .await()
 
             @Suppress("UNCHECKED_CAST")
-            val responseData = result.data as Map<String, Any>
+            val responseData = result.getData() as Map<String, Any>
             android.util.Log.d("DeliveryRepo", "completeDelivery response: $responseData")
             
             val cost = (responseData["cost"] as? Number)?.toDouble() ?: 0.0
@@ -545,7 +545,7 @@ class DeliveryRepositoryImpl @Inject constructor(
                         )
                         val result = functions.getHttpsCallable("completeDelivery").call(data).await()
                         @Suppress("UNCHECKED_CAST")
-                        val responseData = result.data as Map<String, Any>
+                        val responseData = result.getData() as Map<String, Any>
                         val cost = (responseData["cost"] as? Number)?.toDouble() ?: 0.0
                         val distance = (responseData["distanceMeters"] as? Number)?.toDouble() ?: 0.0
                         deliveryDao.getById(item.deliveryId)?.let {

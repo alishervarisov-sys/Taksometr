@@ -184,7 +184,7 @@ class ProfileViewModel @Inject constructor(
                     .call(mapOf("senderId" to userId))
                     .await()
                 @Suppress("UNCHECKED_CAST")
-                val payload = result.data as? Map<String, Any?> ?: emptyMap()
+                val payload = result.getData() as? Map<String, Any?> ?: emptyMap()
                 val recipients = (payload["recipients"] as? List<*>)
                     .orEmpty()
                     .mapNotNull { item ->
@@ -316,7 +316,7 @@ class ProfileViewModel @Inject constructor(
             try {
                 val result = functions.getHttpsCallable("requestBalanceTopUp").call(
                     mapOf("courierId" to userId, "requestId" to id, "amount" to amount)
-                ).await().data as? Map<*, *> ?: error("Не удалось получить подтверждение заявки")
+                ).await().getData() as? Map<*, *> ?: error("Не удалось получить подтверждение заявки")
                 val status = result["status"] as? String
                 val actualAmount = (result["amount"] as? Number)?.toDouble() ?: amount
                 prefs.edit().remove(key).remove("${key}_amount").apply()

@@ -75,6 +75,24 @@ All Android paths in this table are relative to:
 - Navigation: `presentation/navigation/NavGraph.kt`, `Screen.kt`
 - Manifest/services/permissions: `android/app/src/main/AndroidManifest.xml`
 - Build/version/dependencies: `android/app/build.gradle.kts`
+- Google Play preparation: `android/play/README.md` (listing, Data safety,
+  published public pages, device checks and verification status). Build with API 36,
+  AGP 8.10.1 / Gradle 8.11.1. `:app:bundleRelease` produces an unsigned AAB unless
+  signing is explicitly configured. Public legal URLs use Gradle properties
+  `PRIVACY_POLICY_URL` / `ACCOUNT_DELETION_URL` in `android/gradle.properties`.
+  Legal/support pages are deployed on isolated Hosting site `auva-70253-courier`;
+  source: `android/play/*.html`, staging: `android/tools/prepare_play_site.py`,
+  config: `firebase/play-site/firebase.json` (existing admin Hosting unchanged).
+  `android/tools/sign_play_bundle.py` uses an ignored separate Play upload key;
+  old sideload APKs retain their Android Debug certificate. See
+  `android/play/console-status.md` for the created app ID and blocked Console access.
+  `UpdateRequiredScreen` opens this package's Google Play listing for updates,
+  ignoring legacy server APK URLs; publish the app before raising minVersionCode.
+- Privacy entry points: `presentation/components/PrivacyActions.kt` on login,
+  registration and profile. Home explains location before permission requests;
+  `TrackingController.isNeeded` and `LocationRepositoryImpl` require locally
+  recorded disclosure consent before live collection, including login refresh.
+  `android/tools/verify_play_bundle.py` audits AAB ZIP/64-bit ELF alignment.
 - Constants and Firestore names: `util/Constants.kt`
 - DI bindings: `di/AppModule.kt`
 - Room database: `data/local/ZaKiDatabase.kt`
@@ -308,6 +326,16 @@ The APK-only Hosting release preserved all other live paths and configuration.
 The local signed APK is at the repository root, with copies in
 `firebase/hosting/downloads/`; release reports are in `.release/`.
 
+Android 1.10.13 (versionCode 35) was published on 2026-10-16 with SMS login and
+courier registration/application screens. All 32 JVM tests, `lintDebug` and
+`assembleRelease` passed. Its package and signer match 1.10.12 (code 34), allowing
+an in-place update. Downloads are `/downloads/ZaKi-Taksometr-v1.10.13-release-SIGNED.apk`
+and `/downloads/ZaKi-Taksometr-latest.apk` on `https://zakitaksometr.web.app`.
+The signed APK SHA-256 is
+`08c2ec1fd13512ff89d12c564231652858b7d17510e48e5c0b95b71a144f580e`.
+Only these APK paths changed in Hosting; all other live paths/configuration were
+preserved. Real SMS/token issuance and camera/gallery remain device checks.
+
 `functions/src/courier-capacity.ts` serializes delivery/chain admissions through
 server-only `courierWorkLocks/{courierId}` documents. Creating, accepting,
 assigning, reassigning or editing an assignment and both chain-start endpoints
@@ -416,9 +444,9 @@ the user explicitly approved this narrow IAM change. New HTML/JS raw hashes and
 all nine download hashes against the prior Hosting manifest were verified.
 Safe production probes reject unauthenticated document/review calls and malformed
 SMS inputs. No real SMS was sent. Browser Google sign-in, runtime token issuance
-after real SMS, and phone camera/gallery remain device checks. By user choice,
-existing Android APKs and desktop installers are unchanged; new SMS screens still
-require a later Android release. Deployment reports/staging are in ignored
+after real SMS, and phone camera/gallery remain device checks. Android 1.10.13
+(versionCode 35) now includes the SMS screens; earlier APKs and desktop installers
+remain available. Deployment reports/staging are in ignored
 `.release/courier-onboarding-2026-10-16/`.
 
 Operations additions (2026-10-10): Functions and Firestore rules/indexes deployed

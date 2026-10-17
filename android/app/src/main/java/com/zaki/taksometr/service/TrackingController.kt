@@ -69,7 +69,8 @@ object TrackingController {
 
     fun isNeeded(context: Context, kind: TrackingKind): Boolean {
         val prefs = prefs(context)
-        if (!prefs.getBoolean(Constants.PREF_IS_LOGGED_IN, false) ||
+        if (!prefs.getBoolean(Constants.PREF_LOCATION_DISCLOSURE_ACCEPTED, false) ||
+            !prefs.getBoolean(Constants.PREF_IS_LOGGED_IN, false) ||
             prefs.getString(Constants.PREF_USER_ROLE, "") != UserRole.COURIER.name ||
             prefs.getString(Constants.PREF_USER_ID, "").isNullOrEmpty()) return false
         return when (kind) {

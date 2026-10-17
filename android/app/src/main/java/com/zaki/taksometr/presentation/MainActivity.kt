@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
@@ -95,7 +96,8 @@ class MainActivity : ComponentActivity() {
             ) {
                 com.zaki.taksometr.util.ProvideLanguage(currentLanguageCode.value) {
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
+                        // API 35+ enforces edge-to-edge, including on screens without Scaffold.
+                        modifier = Modifier.fillMaxSize().safeDrawingPadding(),
                         color = MaterialTheme.colorScheme.background
                     ) {
                         if (appVersionState.updateRequired) {

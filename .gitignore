@@ -54,7 +54,14 @@ windows/release/
 *.apk.idsig
 *.exe
 *.zip
+*.aab
+.verification-play-*.log
 
 # JVM crash files
 hs_err_pid*.log
 replay_pid*.log
+
+# Isolated Play legal site generated files
+firebase/play-site/public/
+firebase/play-site/.firebase/
+firebase/play-site/firebase-debug.log

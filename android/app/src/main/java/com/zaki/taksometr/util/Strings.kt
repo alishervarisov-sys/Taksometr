@@ -3,9 +3,9 @@ package com.zaki.taksometr.util
 object Strings {
     val backgroundTrackingTitle = mapOf("tg" to "Барқароркунии пайгирӣ", "ru" to "Восстановление отслеживания", "en" to "Tracking recovery")
     val backgroundTrackingMessage = mapOf(
-        "tg" to "Барои барқарор кардани пайгирӣ пас аз бозоғозии телефон, дар танзимоти барнома дастрасӣ ба ҷойгиршавиро «Ҳамеша» иҷозат диҳед. Бе ин иҷозат, баъд аз бозоғозӣ барномаро кушоед.",
-        "ru" to "Чтобы отслеживание могло восстановиться после перезагрузки телефона, разрешите доступ к местоположению «Всегда» в настройках приложения. Без этого разрешения после перезагрузки откройте приложение.",
-        "en" to "To allow tracking to recover after a phone restart, allow location access all the time in app settings. Without this permission, open the app after restarting your phone."
+        "tg" to "ZaKi ҳангоми бастани барнома ё истифода нашудани он ҳам дар вақти баст ва расонидани фаъол маълумоти ҷойгиршавиро ҷамъ карда, ба диспетчер барои тақсимоти фармоишҳо ва намоиши масир мефиристад. Барои барқарор кардани пайгирӣ пас аз бозоғозии телефон, дастрасии «Ҳамеша»-ро иҷозат диҳед. Бе ин иҷозат, баъд аз бозоғозӣ барномаро кушоед.",
+        "ru" to "ZaKi собирает местоположение во время смены и активной доставки, даже когда приложение закрыто или не используется, и передаёт координаты диспетчеру для распределения заказов и отображения маршрута. Чтобы отслеживание могло восстановиться после перезагрузки телефона, разрешите доступ «Всегда» в настройках приложения. Без этого разрешения после перезагрузки откройте приложение.",
+        "en" to "ZaKi collects location data during your shift and active deliveries even when the app is closed or not in use, and sends it to the dispatcher for order assignment and route tracking. To recover tracking after a phone restart, allow location access all the time in app settings. Without this permission, open the app after restarting your phone."
     )
     val trackingRecoveryMessage = mapOf(
         "tg" to "Пайгирӣ барқарор нашуд. ZaKi-ро кушоед ва иҷозати ҷойгиршавӣ ва GPS-ро санҷед.",

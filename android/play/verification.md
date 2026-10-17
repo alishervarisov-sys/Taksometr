@@ -1,0 +1,109 @@
+# Проверка подготовки Google Play — 17.10.2026
+
+Приложение **ZaKi — для курьеров**, `com.zaki.taksometr`, 1.10.13 / code 35.
+Разработчик: Алишер Варисов, alishervarisov@gmail.com.
+Публикация в Google Play ещё не выполнена.
+
+## Итоговый файл
+
+`.release/google-play-1.10.13/ZaKi-Courier-1.10.13-play.aab` от корня репозитория.
+**Подписан отдельным upload key**, 10,114,986 байт.
+SHA-256:
+
+```text
+48942c6c92f4b5a7af563f63cab7a45cd25ae6aebf9cabba8c13c33aa0375bcf
+```
+
+`jarsigner -verify`: jar verified. Сертификат самоподписанный, RSA 3072,
+SHA256withRSA, действителен до 04.03.2054; предупреждения JAR о публичной цепочке
+доверия и отсутствии timestamp ожидаемы для такого upload certificate.
+SHA-256 сертификата:
+`67d6dbece76508d021d95daba66972b3de2757c2ee1ffaf998a66db4a0430329`.
+Это не сертификат app signing Google Play.
+
+Ключ и пароль находятся только в игнорируемой `.release/google-play-private/`;
+ACL проверен: текущий Windows-пользователь и SYSTEM. В материалы включён только
+публичный PEM-сертификат. Временный файл пароля bundletool удалён.
+Старый debug keystore и APK не заменялись. Существующие APK имеют другую подпись;
+APK из Play не обновит их напрямую при другом app-signing сертификате.
+
+## Сборка и статические проверки
+
+Финальный прогон: **BUILD SUCCESSFUL in 8m 37s**, 110 tasks, 39 executed,
+71 up-to-date. Журнал `.verification-play-public-urls.log` в корне.
+Из `android/`, GRADLE_USER_HOME=`android/.gradle-codex`:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:lintRelease :app:bundleRelease :app:assembleDebug '-PpreparePlayRelease' '-Pkotlin.compiler.execution.strategy=in-process' --max-workers=2 --console=plain
+```
+
+- 32 JVM-теста / 6 suites, 0 failures, 0 errors.
+- Release lint: 0 ошибок, 117 предупреждений, 4 подсказки; проверки не подавлялись.
+  Основные предупреждения: UseKtx, GradleDependency, HardcodedText, DefaultLocale.
+- Kotlin-компиляция и R8 release успешны; debug APK собран.
+- bundletool 1.18.2 validate итогового подписанного AAB: exit code 0.
+- Проверены package, versionCode=35, versionName=1.10.13, targetSdk=36,
+  debuggable=false в манифесте самого AAB.
+- Обе опубликованные legal URL найдены в DEX итогового AAB.
+- BundleConfig: PAGE_ALIGNMENT_16K; native .so внутри AAB отсутствуют.
+  ZIP CRC и ELF/ZIP аудит прошли. Это не 16 KB runtime-тест.
+- Gradle 8.11.1 SHA-256:
+  `f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6`.
+- bundletool 1.18.2 SHA-256:
+  `378b5434cd1378bef6b2bc527b8c7f0ff2584b273830335bce54d6d0813c8584`,
+  проверен по официальному digest релиза Google.
+- Python-синтаксис трёх инструментов проверен. Подготовщик Hosting выполнен;
+  staging содержит ровно четыре публичных HTML, без ключей/внутренних документов.
+
+## Проверка Android 16
+
+Pixel_8_API_36, API 36, PAGE_SIZE=4096, разрешение 1080×1920.
+Из итогового подписанного AAB bundletool создал universal APK с release-кодом.
+Для обновления уже установленного приложения в эмуляторе локальный тестовый APK
+подписан существующим debug key; совпадение сертификатов проверено до `install -r`.
+Данные эмулятора не удалялись. Загружаемый в Play AAB использует отдельный upload
+key. Этот локальный APK не является результатом Play App Signing.
+
+Cold start: Status ok, MainActivity, TotalTime 3928 ms. Открылись вход, SMS-форма
+и диалог данных с действием «Политика конфиденциальности». До входа сервисы
+GPS-трекинга в dumpsys не наблюдались. Номер/пароль/паспорт не вводились, SMS не
+отправлялась; проверки входа и работы курьера не выполнялись.
+
+При загрузке эмулятора появлялся ANR **System UI**, не процесса приложения.
+После Wait интерфейс приложения работал. Это ограничивает доказательность
+проверки эмулятора; не считать полным прохождением device-checklist.
+
+Два PNG 1080×1920 сняты с release-кода без перерисовки/ретуши и персональных
+данных, визуально проверены. Иконка 512×512 и баннер 1024×500 — RGB PNG,
+без альфа-канала, визуально проверены.
+
+## Публичные страницы
+
+Отдельный Hosting site `auva-70253-courier`, проект `auva-70253`; deploy завершён.
+Оба URL возвращают HTTP 200 и HTML без входа; байты совпали с исходниками:
+
+- https://auva-70253-courier.web.app/privacy-policy.html
+- https://auva-70253-courier.web.app/delete-account.html
+
+Правила подтверждены владельцем: Алишер Варисов выполняет удаление всех связанных
+персональных данных за 7 дней после проверки владельца аккаунта; персональные
+копии не сохраняются. Автоматическое удаление backend не добавлено; ручное
+исполнение и поставщиков нужно проверить по `deletion-operations.md`.
+Существующий admin Hosting, APK-загрузки, Functions, правила, данные и production
+minVersionCode не изменялись. Mapping в Crashlytics в режиме подготовки не загружен.
+
+## Что не проверено / не завершено
+
+- Play App Signing и его сертификаты/ограничения Maps/Firebase, установка из Play.
+- SMS/auth/анкета, карта, активные доставки, GPS/boot/экран выключен, 16 KB runtime,
+  Android 8/14/15, большие шрифты и темы; см. `device-checklist.md`.
+- Реальный запрос удаления со всеми связанными данными, поставщиками и копиями.
+- Доступ модератора, анкеты контента, загрузка AAB и графики, модерация.
+- Браузерный доступ к Console заблокирован автоматической проверкой; обход
+  запрещён. Создание приложения подтверждено, сохранение описаний не подтверждено.
+- Dashboard требует минимум 12 тестировщиков непрерывно 14 дней закрытого теста;
+  на момент создания 0. Не подменять тест фиктивными аккаунтами.
+
+Старый неподписанный контрольный AAB сохранён отдельно с исходным хешем
+`0a631047a5741dc44a5b5aac8e92f3785d0e64434d8e48b64719c2520ec4489f`.
+Для загрузки использовать только итоговый `*-play.aab` после продолжения настройки.

@@ -82,6 +82,7 @@ fun CourierRegistrationScreen(
         }
         if (state.loading) CircularProgressIndicator()
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        com.zaki.taksometr.presentation.components.PrivacyActions()
     }
 }
 

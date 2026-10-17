@@ -35,6 +35,10 @@ class LocationRepositoryImpl @Inject constructor(
     private val pendingOperationDao: PendingOperationDao
 ) : LocationRepository {
 
+    private fun hasLocationConsent(): Boolean = context
+        .getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        .getBoolean(Constants.PREF_LOCATION_DISCLOSURE_ACCEPTED, false)
+
     private fun isNetworkAvailable(): Boolean {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -49,6 +53,10 @@ class LocationRepositoryImpl @Inject constructor(
 
     @SuppressLint("MissingPermission")
     override fun getLocationUpdates(): Flow<GeoPoint> = callbackFlow {
+        if (!hasLocationConsent()) {
+            close()
+            return@callbackFlow
+        }
         val locationRequest = LocationRequest.Builder(
             Priority.PRIORITY_HIGH_ACCURACY,
             Constants.LOCATION_UPDATE_INTERVAL
@@ -103,7 +111,7 @@ class LocationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateCourierLocation(courierId: String, point: GeoPoint) {
-        if (courierId.isEmpty()) return
+        if (courierId.isEmpty() || !hasLocationConsent()) return
         // Offline: buffer the position in the pending-operations queue; it is
         // pushed to Firestore by OperationSyncWorker once the network is back.
         if (!isNetworkAvailable()) {
@@ -144,6 +152,7 @@ class LocationRepositoryImpl @Inject constructor(
 
     @SuppressLint("MissingPermission")
     override suspend fun getCurrentLocation(): GeoPoint? {
+        if (!hasLocationConsent()) return null
         return try {
             fusedLocationClient.lastLocation.await()?.let { location ->
                 GeoPoint(

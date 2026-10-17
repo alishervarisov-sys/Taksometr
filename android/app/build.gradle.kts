@@ -1,3 +1,5 @@
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -10,14 +12,23 @@ plugins {
 
 android {
     namespace = "com.zaki.taksometr"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.zaki.taksometr"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 34
-        versionName = "1.10.12"
+        targetSdk = 36
+        versionCode = 35
+        versionName = "1.10.13"
+
+        // Public URLs only; defaults are published in the tracked gradle.properties.
+        for (name in listOf("PRIVACY_POLICY_URL", "ACCOUNT_DELETION_URL")) {
+            val url = providers.gradleProperty(name).orElse("").get()
+            require(url.isEmpty() || (url.startsWith("https://") && url.none { it == '"' || it == '\\' || it.isWhitespace() })) {
+                "$name must be a public HTTPS URL"
+            }
+            buildConfigField("String", name, "\"$url\"")
+        }
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -27,6 +38,10 @@ android {
 
     buildTypes {
         release {
+            configure<CrashlyticsExtension> {
+                // Preparation must not upload release mappings to a live project.
+                mappingFileUploadEnabled = !providers.gradleProperty("preparePlayRelease").isPresent
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -81,7 +96,8 @@ dependencies {
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
 
     // Firebase
-    implementation(platform("com.google.firebase:firebase-bom:32.6.0"))
+    // Keep Firebase SDK metadata compatible with this app's Kotlin 1.9 compiler.
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-firestore-ktx")
     implementation("com.google.firebase:firebase-auth-ktx")
     implementation("com.google.firebase:firebase-messaging-ktx")
@@ -91,7 +107,7 @@ dependencies {
 
     // Google Maps
     implementation("com.google.maps.android:maps-compose:4.1.1")
-    implementation("com.google.android.gms:play-services-maps:18.2.0")
+    implementation("com.google.android.gms:play-services-maps:19.2.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
 
     // Room

@@ -39,7 +39,7 @@ fun DispatcherContactButton(deliveryId: String) {
         loading = true
         try {
             val payload = functions.getHttpsCallable("getCourierDispatcherRequests")
-                .call(mapOf("courierId" to courierId, "deliveryId" to deliveryId)).await().data as? Map<*, *>
+                .call(mapOf("courierId" to courierId, "deliveryId" to deliveryId)).await().getData() as? Map<*, *>
             requests = (payload?.get("requests") as? List<*>)?.mapNotNull { it as? Map<*, *> } ?: emptyList()
         } catch (e: Exception) { error = e.localizedMessage ?: "Не удалось загрузить обращения" }
         finally { loading = false }

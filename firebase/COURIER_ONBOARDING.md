@@ -1,8 +1,10 @@
 # Courier SMS login and application review
 
 Backend, rules/indexes and the hosted admin panel were deployed on 2026-10-16.
-SMS registration is enabled. The user chose to keep existing APKs and desktop
-installers unchanged; the new Android screens require a later Android release.
+SMS registration is enabled. Android 1.10.13 (versionCode 35) was published on
+2026-10-16 with the new SMS login and registration screens. Its signing certificate
+matches 1.10.12, allowing an in-place update. Earlier APKs and desktop installers
+remain available. Download: https://zakitaksometr.web.app/downloads/ZaKi-Taksometr-v1.10.13-release-SIGNED.apk
 No real SMS is sent by the automated tests or deployment verification.
 
 ## Current production state

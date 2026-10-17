@@ -112,7 +112,7 @@ class CourierNotificationsViewModel @Inject constructor(
                 )
                 current.nextCursor?.let { request["afterId"] = it }
                 val result = functions.getHttpsCallable("getCourierNotifications")
-                    .call(request).await().data as? Map<*, *> ?: emptyMap<Any, Any>()
+                    .call(request).await().getData() as? Map<*, *> ?: emptyMap<Any, Any>()
                 val page = (result["notifications"] as? List<*>).orEmpty().mapNotNull { raw ->
                     val row = raw as? Map<*, *> ?: return@mapNotNull null
                     val type = row["type"] as? String ?: ""

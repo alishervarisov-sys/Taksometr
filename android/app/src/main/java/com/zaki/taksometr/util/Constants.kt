@@ -38,6 +38,7 @@ object Constants {
 
     // Preferences
     const val PREFS_NAME = "zaki_prefs"
+    const val PREF_LOCATION_DISCLOSURE_ACCEPTED = "location_disclosure_accepted_v1"
     const val PREF_USER_ID = "user_id"
     const val PREF_USER_NAME = "user_name"
     const val PREF_USER_ROLE = "user_role"
