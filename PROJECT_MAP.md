@@ -93,6 +93,11 @@ All Android paths in this table are relative to:
   `TrackingController.isNeeded` and `LocationRepositoryImpl` require locally
   recorded disclosure consent before live collection, including login refresh.
   `android/tools/verify_play_bundle.py` audits AAB ZIP/64-bit ELF alignment.
+- Play listing artwork: `android/play/listing/README.md`, `listing/screenshots.json`,
+  `graphics/*.svg`, real captures in `android/play/screenshots/`. Export via
+  `node android/tools/build_play_graphics.mjs` (sharp; optional `ZAKI_SHARP_MODULE`).
+  Current upload kit: `.release/google-play-store-listing-2026-10-17/`, with
+  RGBA 512 icon, RGB 1024x500 banner and six framed 1080x1920 phone captures.
 - Constants and Firestore names: `util/Constants.kt`
 - DI bindings: `di/AppModule.kt`
 - Room database: `data/local/ZaKiDatabase.kt`

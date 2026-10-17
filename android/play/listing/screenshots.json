@@ -1,0 +1,38 @@
+[
+  {
+    "file": "01-home.png",
+    "source": "screenshots/03-home-ru.png",
+    "title": "Смена под контролем",
+    "subtitle": "Заказы и результаты на главном экране"
+  },
+  {
+    "file": "02-map.png",
+    "source": "screenshots/04-map-ru.png",
+    "title": "Карта заказов",
+    "subtitle": "Ориентируйтесь в городе во время работы"
+  },
+  {
+    "file": "03-statistics.png",
+    "source": "screenshots/05-stats-ru.png",
+    "title": "Статистика по дням",
+    "subtitle": "Время смены, доставки и комиссии"
+  },
+  {
+    "file": "04-dark-mode.png",
+    "source": "screenshots/07-dark-ru.png",
+    "title": "Удобно в тёмное время",
+    "subtitle": "Переключайтесь на ночную тему"
+  },
+  {
+    "file": "05-settings.png",
+    "source": "screenshots/06-settings-ru.png",
+    "title": "Настройте под себя",
+    "subtitle": "Языки интерфейса и параметры приложения"
+  },
+  {
+    "file": "06-registration.png",
+    "source": "screenshots/02-phone-sign-in.png",
+    "title": "Вход по номеру телефона",
+    "subtitle": "Подтвердите номер и подайте анкету курьера"
+  }
+]

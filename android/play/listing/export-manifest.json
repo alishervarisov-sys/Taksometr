@@ -1,0 +1,44 @@
+[
+  {
+    "file": "01-home.png",
+    "source": "screenshots/03-home-ru.png",
+    "title": "Смена под контролем",
+    "subtitle": "Заказы и результаты на главном экране",
+    "sha256": "d28901094bcd06a071cfdf0b8a5cb499bdf39bdc3b587c33198ef16762b0d942"
+  },
+  {
+    "file": "02-map.png",
+    "source": "screenshots/04-map-ru.png",
+    "title": "Карта заказов",
+    "subtitle": "Ориентируйтесь в городе во время работы",
+    "sha256": "63fe516af5426c9491de37e56aed059c50f97802aea720c46ec2a4e7bb27627b"
+  },
+  {
+    "file": "03-statistics.png",
+    "source": "screenshots/05-stats-ru.png",
+    "title": "Статистика по дням",
+    "subtitle": "Время смены, доставки и комиссии",
+    "sha256": "97e8a0ab7845ef3c37719cd14bbafbb84458246b9cc9fdca9343d840c08fb668"
+  },
+  {
+    "file": "04-dark-mode.png",
+    "source": "screenshots/07-dark-ru.png",
+    "title": "Удобно в тёмное время",
+    "subtitle": "Переключайтесь на ночную тему",
+    "sha256": "96636aca8b3e1582a942123bdd521c4a99ead53557470d333abeb98bb311e068"
+  },
+  {
+    "file": "05-settings.png",
+    "source": "screenshots/06-settings-ru.png",
+    "title": "Настройте под себя",
+    "subtitle": "Языки интерфейса и параметры приложения",
+    "sha256": "5d23657814e20dbe71a8c6d095f7dc526d0188eb685e9db399d1aacb6a8232ea"
+  },
+  {
+    "file": "06-registration.png",
+    "source": "screenshots/02-phone-sign-in.png",
+    "title": "Вход по номеру телефона",
+    "subtitle": "Подтвердите номер и подайте анкету курьера",
+    "sha256": "aa8b939602d45ee1abfc6aa93a4490cc223c5e804510e3cfd11d4eaa383e37f4"
+  }
+]

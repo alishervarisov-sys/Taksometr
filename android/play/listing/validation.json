@@ -1,0 +1,66 @@
+[
+  {
+    "file": "graphics\\icon-512.png",
+    "width": 512,
+    "height": 512,
+    "colorType": 6,
+    "bytes": 6235,
+    "sha256": "2884fa51cb8071265be2a9e4744157a12d5cd74ae573a8fd106957049cb1474c"
+  },
+  {
+    "file": "graphics\\feature-1024x500.png",
+    "width": 1024,
+    "height": 500,
+    "colorType": 2,
+    "bytes": 56712,
+    "sha256": "d8c2714f04af22c5b6f73a03580bf99db0033d4dd6c97e0f81317c5f5e7f116e"
+  },
+  {
+    "file": "listing\\phone\\01-home.png",
+    "width": 1080,
+    "height": 1920,
+    "colorType": 2,
+    "bytes": 265371,
+    "sha256": "d28901094bcd06a071cfdf0b8a5cb499bdf39bdc3b587c33198ef16762b0d942"
+  },
+  {
+    "file": "listing\\phone\\02-map.png",
+    "width": 1080,
+    "height": 1920,
+    "colorType": 2,
+    "bytes": 597661,
+    "sha256": "63fe516af5426c9491de37e56aed059c50f97802aea720c46ec2a4e7bb27627b"
+  },
+  {
+    "file": "listing\\phone\\03-statistics.png",
+    "width": 1080,
+    "height": 1920,
+    "colorType": 2,
+    "bytes": 312552,
+    "sha256": "97e8a0ab7845ef3c37719cd14bbafbb84458246b9cc9fdca9343d840c08fb668"
+  },
+  {
+    "file": "listing\\phone\\04-dark-mode.png",
+    "width": 1080,
+    "height": 1920,
+    "colorType": 2,
+    "bytes": 281574,
+    "sha256": "96636aca8b3e1582a942123bdd521c4a99ead53557470d333abeb98bb311e068"
+  },
+  {
+    "file": "listing\\phone\\05-settings.png",
+    "width": 1080,
+    "height": 1920,
+    "colorType": 2,
+    "bytes": 183091,
+    "sha256": "5d23657814e20dbe71a8c6d095f7dc526d0188eb685e9db399d1aacb6a8232ea"
+  },
+  {
+    "file": "listing\\phone\\06-registration.png",
+    "width": 1080,
+    "height": 1920,
+    "colorType": 2,
+    "bytes": 188945,
+    "sha256": "aa8b939602d45ee1abfc6aa93a4490cc223c5e804510e3cfd11d4eaa383e37f4"
+  }
+]
