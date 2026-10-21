@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ClientMarks, OrderAnnotationEditor, markStyle, phoneKey, useCrm } from '../components/Crm';
 import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
@@ -12,7 +12,7 @@ import {
 } from '../components/OrderAutocomplete';
 import CreateOrderDialog from '../components/CreateOrderDialog';
 import { getSavedAddressPoint, saveAddressPoint } from '../utils/orderAddressPoints';
-import { Edit, Search } from '@mui/icons-material';
+import { ContentCopy, Edit, Search } from '@mui/icons-material';
 import { collection, getDocs, query, orderBy, limit, doc, getDoc, where, onSnapshot, startAfter, QueryDocumentSnapshot, DocumentData, QueryConstraint } from 'firebase/firestore';
 import { GoogleMap, useJsApiLoader, PolylineF, MarkerF } from '@react-google-maps/api';
 import { db, GOOGLE_MAPS_API_KEY, functions } from '../firebase';
@@ -122,6 +122,7 @@ function estimatePickupEta(
 const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
   const crm = useCrm();
   const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => {
     if (location.pathname !== '/deliveries') return;
     const deliveryId = new URLSearchParams(location.search).get('deliveryId');
@@ -136,6 +137,8 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDelivery, setSelectedDelivery] = useState<Delivery | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [copyOrderStatus, setCopyOrderStatus] = useState<'success' | 'error' | null>(null);
+  useEffect(() => { setCopyOrderStatus(null); }, [detailOpen, selectedDelivery?.id]);
   const [confirmationPhoto, setConfirmationPhoto] = useState<string | null>(null);
   const [confirmationPhotoError, setConfirmationPhotoError] = useState('');
   const [loadingConfirmationPhoto, setLoadingConfirmationPhoto] = useState(false);
@@ -1157,6 +1160,25 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
         <DialogContent>
           {selectedDelivery && (
             <Box>
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="body2" color="text.secondary">Номер заказа</Typography>
+                <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+                  <Typography fontWeight={600} sx={{ userSelect: 'text', overflowWrap: 'anywhere', minWidth: 0 }}>
+                    {selectedDelivery.id}
+                  </Typography>
+                  <Button size="small" startIcon={<ContentCopy />} onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(selectedDelivery.id);
+                      setCopyOrderStatus('success');
+                    } catch {
+                      setCopyOrderStatus('error');
+                    }
+                  }}>Копировать</Button>
+                </Stack>
+                {copyOrderStatus && <Typography role="status" variant="body2" color={copyOrderStatus === 'success' ? 'success.main' : 'error.main'}>
+                  {copyOrderStatus === 'success' ? 'Номер заказа скопирован' : 'Не удалось скопировать. Выделите номер и скопируйте вручную.'}
+                </Typography>}
+              </Box>
               <OrderAnnotationEditor key={selectedDelivery.id} kind="delivery" orderId={selectedDelivery.id} status={selectedDelivery.status} />
               {isLoaded && (selectedDelivery.route?.length > 0 || liveCourierLocation) ? (
                 <Box sx={{ height: 300, borderRadius: 2, overflow: 'hidden', mb: 2 }}>
@@ -1288,6 +1310,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
           )}
         </DialogContent>
         <DialogActions>
+          {selectedDelivery && <Button onClick={() => navigate(`/chats?deliveryId=${encodeURIComponent(selectedDelivery.id)}&share=ORDER`)}>Поделиться в чате</Button>}
           {selectedDelivery && selectedDelivery.status === 'COMPLETED' && (
             <Button color="error" variant="outlined" disabled={changingStatusId === selectedDelivery.id} onClick={() => handleChangeStatus(selectedDelivery, 'CANCELLED')}>Изменить на "Отменена"</Button>
           )}

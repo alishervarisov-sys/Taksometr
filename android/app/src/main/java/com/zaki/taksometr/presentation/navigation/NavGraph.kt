@@ -1,6 +1,7 @@
 package com.zaki.taksometr.presentation.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ fun NavGraph(
                 onNotificationsClick = {
                     navController.navigate(Screen.CourierNotifications.route)
                 },
+                onChatsClick = { navController.navigate(Screen.CourierChats.createRoute()) },
                 onProfileClick = {
                     navController.navigate(Screen.Profile.route)
                 },
@@ -92,8 +94,22 @@ fun NavGraph(
             )
         }
 
+        composable(Screen.CourierChats.route, arguments = listOf(navArgument("chatId") { type = NavType.StringType; defaultValue = "" })) { entry ->
+            val homeEntry = remember(entry) { navController.getBackStackEntry(Screen.Home.route) }
+            com.zaki.taksometr.presentation.chat.CourierChatScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(Screen.Auth.route) {
+                        popUpTo(Screen.Home.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }, initialChatId = entry.arguments?.getString("chatId")?.takeIf { it.isNotBlank() },
+                viewModel = androidx.hilt.navigation.compose.hiltViewModel(homeEntry))
+        }
+
         composable(Screen.Profile.route) {
             ProfileScreen(
+                onChatsClick = { navController.navigate(Screen.CourierChats.createRoute()) { launchSingleTop = true } },
                 onBack = {
                     navController.popBackStack()
                 },
@@ -123,6 +139,7 @@ fun NavGraph(
 
         composable(Screen.BalanceTopUp.route) {
             ProfileScreen(
+                onChatsClick = { navController.navigate(Screen.CourierChats.createRoute()) { launchSingleTop = true } },
                 onBack = { navController.popBackStack() },
                 onLogout = {
                     navController.navigate(Screen.Auth.route) {

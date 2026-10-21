@@ -1,6 +1,8 @@
 ﻿import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
 import * as crypto from "crypto";
+import {createChatAdminService, notifyChatAdmins} from "./chat-admin";
+import {createCourierChat, notifyChatMessage} from "./courier-chat";
 import {getFunctions} from "firebase-admin/functions";
 import {loadDispatchConfig, saveDispatchConfig} from "./dispatch/config-service";
 import {dispatchBatch, dispatchOrder, expireOutstandingOffers, reassignOrder, releaseOfferReservation, searchableOrder} from "./dispatch/dispatch-service";
@@ -20,6 +22,31 @@ import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuff
 admin.initializeApp();
 
 const db = admin.firestore();
+
+const courierChat = createCourierChat(db);
+export const courierChatLogin = functions.https.onCall(courierChat.login);
+export const courierChatBootstrap = functions.https.onCall(courierChat.bootstrap);
+export const courierChatOpen = functions.https.onCall(courierChat.open);
+export const courierChatSend = functions.https.onCall(courierChat.send);
+export const courierChatRead = functions.https.onCall(courierChat.read);
+export const courierChatMute = functions.https.onCall(courierChat.mute);
+export const courierChatRegisterDevice = functions.https.onCall(courierChat.registerDevice);
+export const courierChatUnregisterDevice = functions.https.onCall(courierChat.unregisterDevice);
+export const courierChatPush = functions.runWith({failurePolicy: true, timeoutSeconds: 120}).firestore.document("courierChats/{chatId}/messages/{messageId}")
+  .onCreate(async (snapshot, context) => {
+    const results = await Promise.allSettled([notifyChatMessage(db, context.params.chatId, snapshot), notifyChatAdmins(db, context.params.chatId, snapshot)]);
+    if (results.some(result => result.status === "rejected")) throw new Error("Retry chat notifications");
+  });
+const chatAdmin = createChatAdminService(db);
+export const adminChatBootstrap = functions.https.onCall(chatAdmin.bootstrap);
+export const adminChatOpen = functions.https.onCall(chatAdmin.open);
+export const adminChatRead = functions.https.onCall(chatAdmin.read);
+export const adminChatDeliveryOptions = functions.https.onCall(chatAdmin.deliveryOptions);
+export const adminChatDeliveryPreview = functions.https.onCall(chatAdmin.deliveryPreview);
+export const adminChatSend = functions.https.onCall(chatAdmin.send);
+export const adminChatModerate = functions.https.onCall(chatAdmin.moderate);
+export const adminChatRegisterDevice = functions.https.onCall(chatAdmin.registerDevice);
+export const courierChatVote = functions.https.onCall(chatAdmin.vote);
 
 const operationsService = createOperationsService(db, verifyAdmin);
 export const getAdminCrmData = functions.https.onCall(operationsService.getMetadata);

@@ -1,9 +1,13 @@
 package com.zaki.taksometr.presentation.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -17,12 +21,15 @@ import com.zaki.taksometr.presentation.theme.CourierSurface
 import com.zaki.taksometr.util.Strings
 import com.zaki.taksometr.util.str
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CourierBottomBar(
     selected: CourierTab,
     onHome: () -> Unit,
     onOrders: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onChats: () -> Unit,
+    hasUnreadChats: Boolean = false
 ) {
     val colors = NavigationBarItemDefaults.colors(
         selectedIconColor = CourierBlue,
@@ -47,6 +54,17 @@ fun CourierBottomBar(
             colors = colors
         )
         NavigationBarItem(
+            selected = selected == CourierTab.CHATS,
+            onClick = onChats,
+            icon = {
+                BadgedBox(badge = { if (hasUnreadChats) Badge() }) {
+                    Icon(Icons.Default.Chat, contentDescription = null)
+                }
+            },
+            label = { Text(str(Strings.chatsTab)) },
+            colors = colors
+        )
+        NavigationBarItem(
             selected = selected == CourierTab.PROFILE,
             onClick = onProfile,
             icon = { Icon(Icons.Default.Person, contentDescription = null) },
@@ -56,4 +74,4 @@ fun CourierBottomBar(
     }
 }
 
-enum class CourierTab { HOME, ORDERS, PROFILE }
+enum class CourierTab { HOME, ORDERS, CHATS, PROFILE }

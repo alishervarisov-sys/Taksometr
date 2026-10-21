@@ -39,6 +39,8 @@ Firebase project referenced by current configuration: `auva-70253`.
 | Android login/session | `presentation/auth/AuthViewModel.kt` | `data/repository/AuthRepositoryImpl.kt`, `domain/repository/AuthRepository.kt` |
 | Courier SMS login / application review | Android `presentation/auth/CourierRegistrationScreen.kt`, `CourierRegistrationViewModel.kt` | backend `courier-onboarding.ts`, admin `components/CourierApplications.tsx`, `firebase/COURIER_ONBOARDING.md` |
 | Android navigation/startup | `presentation/MainActivity.kt` | `presentation/navigation/NavGraph.kt`, `Screen.kt`, `ZaKiApp.kt` |
+| Courier city/private chats | Android `presentation/chat/CourierChatScreen.kt`, `CourierChatViewModel.kt` | backend `courier-chat.ts`, `util/ChatNotification.kt`, `firestore.rules`, `CHAT_CHECKLIST.md` |
+| Chat media/stickers and city aliases | `presentation/chat/ChatComposer.kt`, `ChatMedia.kt`, `ChatMessageContent.kt`, `ZaKiStickers.kt` | backend `chat-city.ts`, `chat-content.ts`, `courier-chat.ts` |
 | Courier home/pending orders | `presentation/home/HomeViewModel.kt` | `HomeScreen.kt`, `PendingOrdersMapScreen.kt`, `DeliveryRepositoryImpl.kt` |
 | Active delivery/meter | `presentation/delivery/ActiveDeliveryViewModel.kt` | `ActiveDeliveryScreen.kt`, `LocationTrackingService.kt`, `DeliveryRepositoryImpl.kt` |
 | Complete/cancel delivery | `presentation/delivery/DeliveryCompleteViewModel.kt` | `CompletionSyncWorker.kt`, backend `completeDelivery`/`cancelDelivery` |
@@ -60,6 +62,8 @@ Firebase project referenced by current configuration: `auva-70253`.
 | Version enforcement | `presentation/version/AppVersionViewModel.kt` | `settings/appVersion`, backend `setMinAppVersion`, admin `AppVersions.tsx` |
 | Commission/balance | Android `profile/OperationsScreen.kt` | admin `Commission.tsx`, backend functions containing `Commission`, `Balance`, or `Transaction` |
 | Courier top-up requests / low balance | Android `profile/ProfileViewModel.kt`, `ProfileScreen.kt` | `util/BalanceNotification.kt`, `service/ZaKiFirebaseMessagingService.kt`, backend `balance-service.ts`, admin `components/BalanceRequests.tsx` |
+| Admin compressed media and delivery sharing | `admin-panel/src/components/ChatSendDialogs.tsx`, `utils/chatMedia.ts` | `chat-delivery-share.ts`, `chat-content.ts`, Android `chat/ChatDeliveryMedia.kt` |
+| Admin city/group/direct chat | `admin-panel/src/pages/CourierChats.tsx` (`/chats`) | `firebase/functions/src/chat-admin.ts`, `chat-admin-access.ts`, existing chat rules/indexes |
 | Admin browser push | `admin-panel/src/adminPush.ts` | `admin-panel/public/firebase-messaging-sw.js`, backend `admin-push.ts`, `settings/webPush` |
 | Release/deployment | `DEPLOY_INSTRUCTIONS.md` | current Gradle/package/csproj config; never deploy implicitly |
 
@@ -73,6 +77,7 @@ All Android paths in this table are relative to:
 - Application: `ZaKiApp.kt`
 - Activity: `presentation/MainActivity.kt`
 - Navigation: `presentation/navigation/NavGraph.kt`, `Screen.kt`
+- Courier bottom navigation: `presentation/components/CourierBottomBar.kt`; Home, Orders (map on Home), Chats, Profile. Chat unread badge is shown on Home’s bottom item.
 - Manifest/services/permissions: `android/app/src/main/AndroidManifest.xml`
 - Build/version/dependencies: `android/app/build.gradle.kts`
 - Google Play preparation: `android/play/README.md` (listing, Data safety,
@@ -120,6 +125,7 @@ repository when tracing a feature.
 `Screen.kt` defines: `auth`, `admin_panel`, `home`, `pending_orders_map`,
 `active_delivery`, `delivery_complete/{deliveryId}`, `profile`, `daily_stats`,
 `operations`, `courier_notifications`, `history`,
+`courier_chats?chatId={chatId}`,
 `delivery_detail/{deliveryId}`, and `delivery_chain`.
 The `profile/top-up` route opens the profile's top-up form directly from a
 system notification action or the courier inbox.
@@ -202,6 +208,10 @@ Active routes/pages:
 - `/winner` → `Winner.tsx`
 - `/tariffs` → `Tariffs.tsx`
 - `/deliveries` → `Deliveries.tsx`
+  Delivery details show the full order document ID above the map with a copy
+  button, success/error feedback and selectable text for manual copying.
+  Published on 2026-10-20 (Hosting only), bundle `index-DVbpYVIr.js`;
+  all 13 installer hashes were preserved.
   Order creation lives in `components/CreateOrderDialog.tsx`: draft input state
   is isolated from the deliveries table, and its memoized map updates only when
   map inputs change. Shared saved address corrections are in
@@ -340,6 +350,43 @@ The signed APK SHA-256 is
 `08c2ec1fd13512ff89d12c564231652858b7d17510e48e5c0b95b71a144f580e`.
 Only these APK paths changed in Hosting; all other live paths/configuration were
 preserved. Real SMS/token issuance and camera/gallery remain device checks.
+
+Android 1.10.14 (versionCode 36, target API 36) was published on 2026-10-19 with
+courier chats and the current privacy/location disclosure changes. All 32 JVM
+tests, `lintDebug` and `assembleRelease` passed. Its package and signer match
+1.10.13 (code 35), supporting an in-place sideload update. Downloads are
+`/downloads/ZaKi-Taksometr-v1.10.14-release-SIGNED.apk` and
+`/downloads/ZaKi-Taksometr-latest.apk` on `https://zakitaksometr.web.app`.
+Signed APK SHA-256:
+`aad10bc719a25b1e16362e5ce530a7ba48bc9504d0f1a20734b0c96338b5cbfa`.
+Only the two APK paths changed in Hosting; other live paths/configuration were
+preserved. Device chat/push checks and legacy profile security hardening remain
+outstanding in `CHAT_CHECKLIST.md`. This APK uses the retained sideload signing
+key, independently of the separate Google Play upload key.
+
+Android 1.10.15 (versionCode 37) was published on 2026-10-20 with chat photo/voice
+messages, ZaKi stickers, shared app/chat authentication, canonical city rooms,
+device push fixes and updated bottom navigation. All 32 JVM tests, `lintDebug`
+and `assembleRelease` passed. Package and signer match 1.10.14 (code 36), supporting
+an in-place sideload update. Downloads are
+`/downloads/ZaKi-Taksometr-v1.10.15-release-SIGNED.apk` and
+`/downloads/ZaKi-Taksometr-latest.apk` on `https://zakitaksometr.web.app`.
+Both published files passed full SHA-256 verification:
+`ef1e32eb895a7c1045b167e3cb72d63274344d4e9afade053bf94da630371658`.
+All other live Hosting paths and configuration were preserved. Photo capture,
+voice recording/playback and FCM still require real-device verification.
+
+Android 1.10.16 (versionCode 38) was published on 2026-10-20 with faster chat
+opening, admin badges, pinned messages, group restrictions, polls, video playback
+and shared delivery/location cards. All 32 JVM tests, `lintDebug` and
+`assembleRelease` passed. Package and signer match 1.10.15 (code 37), supporting
+an in-place sideload update. Downloads are
+`/downloads/ZaKi-Taksometr-v1.10.16-release-SIGNED.apk` and
+`/downloads/ZaKi-Taksometr-latest.apk` on `https://zakitaksometr.web.app`.
+Both published files passed full SHA-256 verification:
+`ac253a7b16da5f694448dd7b7e8b25c6e8b64214d858afac1ff2913a66ea4994`.
+Other live Hosting paths and configuration were preserved. Actual handset video
+playback, polls/moderation and FCM remain manual checks in `CHAT_CHECKLIST.md`.
 
 `functions/src/courier-capacity.ts` serializes delivery/chain admissions through
 server-only `courierWorkLocks/{courierId}` documents. Creating, accepting,
@@ -508,6 +555,10 @@ Search all clients plus rules before changing a field. Important collections:
 - `adminPushTokens`: server-only browser FCM token registrations
 - `courier_tracks/{courierId}/points`: on-shift breadcrumbs
 - `courierNotifications`: durable notification queue/status
+- `courierChats/{chatId}`: server-owned city/direct rooms, `messages` (ordered sequence), `receipts/{uid}` (read sequence/mute); private `courierChatLoginLimits` and `courierChatSendLimits` throttle chat authentication/sends.
+- `courierChats/{chatId}/attachments/{messageId}`: bounded private JPEG/M4A payloads, fetched separately from message lists.
+- `courierChatCities`, `courierChatProfiles`: private canonical city routing/membership; aliases share one pinned room, prior rooms remain read-only history.
+- `courierChatDevices`, `courierChatPushDeliveries`: private multi-device FCM ownership/logout tombstones and per-device retry records (seven-day TTL).
 - `winner_announcements`: monthly winner announcements
 - `delivery_chains`, `chain_delivery_items`: chain workflow
 - `taxi_orders`, `taxiDrivers`, `taxiRegistrationSessions`, `taxiAuditLog`:
@@ -661,6 +712,30 @@ Admin `npm run test:courier-applications` tests reviewer gating, reasons, confli
 approval refresh and logout while passport data is loading.
 `npm run test:balance` covers competing approvals, duplicate retries, no credit
 on submission/rejection, paid/debt records, and low-balance event ordering.
+Chat verification: `npm run test:chat:emulator` uses only `demo-zaki-chat` and tests
+city isolation, membership, idempotent concurrent sends, throttling, receipts,
+mute, real read/write rules and the Android rooms query. `CHAT_CHECKLIST.md`
+documents device checks and release prerequisites. Chat Functions/rules/indexes
+were deployed to `auva-70253` on 2026-10-19 (seven Functions, rules, city/members
+index verified READY). All six callable endpoints reject anonymous requests.
+Android chat changes are distributed in APK 1.10.14; device checks and legacy
+profile security hardening remain outstanding; see `CHAT_CHECKLIST.md`.
+APK 1.10.15 shares the main app Firebase session with Chats:
+password app login uses `courierChatLogin`, SMS reuses its existing session.
+No separate chat login form; old local-only sessions reauthenticate via main
+app login once. “Написать курьеру” refreshes/searches all eligible same-city
+colleagues, including off-shift couriers, from the list or a conversation.
+Chat regression coverage also tests the two actual Bokhtar labels, preserved
+history, private photo/voice payloads, sticker allowlist, both old/new room-list
+queries, multiple recipient devices, mute/read suppression, transient retry,
+account switching and logout. Android media/notification changes are distributed
+in APK 1.10.15; real-device capture/playback/FCM checks remain manual.
+On 2026-10-19 the nine-function city/media/push revision and rules were deployed;
+the cityKey/members index `CICAgJiWxIIK` was verified READY, both query variants
+passed emulator rules tests and eight callables rejected anonymous empty requests.
+Voice is foreground-only AAC/M4A (60 s/300 KiB); photos are resized JPEG (180 KiB
+client target/200 KiB server cap); attachments have room-scoped private reads.
+
 `npm run test:operations` checks CRM validation and Tajikistan day/shift/commission
 calculations. `npm run test:operations:emulator` exercises competing CRM saves,
 delivery/taxi annotations, request ownership/idempotency, single reply outbox,
@@ -708,3 +783,168 @@ Priority when sources disagree:
 Update this file in the same change whenever you add/remove a major module,
 entry point, route, Firestore collection, generated copy, or verification
 command. Keep it concise: link to code; do not duplicate implementation details.
+
+
+### City chat administration (Android 1.10.16)
+
+`/chats` is the web admin's live city-group and personal courier inbox. Firebase
+Auth and private `courierChatAdmins/{uid}` grants authorize chat administration;
+existing enabled `courierReviewAdmins/{uid}` grants are reused when no chat grant
+exists. Legacy `adminId`, public user roles and hardcoded panel login never grant
+chat access. An explicit disabled chat grant overrides reviewer access. Grant
+fields: `enabled: boolean`, `name: string`, optional `cityKeys: string[]` of canonical
+keys; omitted/empty keys participate in every city. Grants are provisioned by a
+trusted Firebase operator, never written through public client rules. City-scoped
+admins see their groups and only DMs in which they participate. Courier-to-courier
+DMs remain private even from group admins.
+
+Admin Functions: `adminChatBootstrap`, `adminChatOpen`, `adminChatSend`,
+`adminChatRead`, `adminChatModerate`, `adminChatRegisterDevice`; authenticated
+couriers/admins vote through `courierChatVote`. Moderation supports room-scoped
+send bans/unbans, pin/unpin, message removal and closing polls, with private
+`courierChats/{id}/moderation` audit rows. Polls have 2–8 choices, one mutable vote
+per participant; private message `votes/{uid}` records prevent duplicate voting,
+while aggregate counts are visible to the room. Only Functions mutate these data.
+
+`courierChatAdminDevices` stores protected UID-bound browser subscriptions.
+`courierChatPush` delivers independently to eligible couriers and admins with
+per-device retry/deduplication. The service worker handles `ADMIN_CHAT`, checks a
+separate persisted verified-UID session, uses generic previews and opens
+`/chats?chatId=...`. Admins enable browser push using the page button after granting
+notification permission and configuring the existing public VAPID key. This does
+not add native Windows notification polling or publish a desktop installer.
+
+Android shares the Home chat ViewModel with the Chats route. Returning to Chats
+reuses its live state instead of clearing/rebootstrapping it; first opening no
+longer waits for an FCM token or the full courier directory. The directory loads
+when choosing a recipient, with city admins first. Warm server bootstrap reuses
+canonical city routing and migrates old missing history metadata once, preserving
+old groups. Couriers see administrator badges, pinned text, group send restrictions
+and polls. Real device/network opening time and FCM display still need device checks.
+
+Verification: Functions `npm run test:chat:emulator`; web `npm run test:chats`,
+`npm run test:push-worker`, `npm run build -- --outDir ../.verification/chat-admin`;
+Android `testDebugUnitTest assembleDebug lintDebug`. On 2026-10-20 the server
+revision was deployed to auva-70253: all 16 chat Functions and Firestore rules
+completed successfully; all 15 callables rejected anonymous empty requests with
+403 PERMISSION_DENIED. On 2026-10-20 the admin Hosting site was also updated at
+https://zakitaksometr.web.app/chats (bundle index-J35ue1cN.js and ADMIN_CHAT
+service worker). The release was staged separately and copied without clearing
+Hosting; all 11 existing installer SHA-256 hashes were preserved. That deployment
+did not update Android or the embedded Windows panel; APK 1.10.16 followed
+separately. No production test messages/pushes
+or admin-grant changes were made.
+
+
+### Compressed admin media and delivery/location cards (published 2026-10-20)
+
+Web Chats adds a photo/video preview dialog and a delivery/location share dialog.
+`components/ZaKiSticker.tsx` renders the six courier STICKER IDs as local SVG
+mascots matching Android ZaKiStickers.kt. Unknown IDs keep the text fallback;
+deleted messages do not render stickers. Covered by `npm run test:chats`.
+The admin-sticker revision adds six `ZAKI_ADMIN_*` IDs (accepted/checking/
+wait/contact/thanks/shift), a headset mascot and the admin-only picker in Chats.
+`parseChatContent(data, true)` is used only after trusted admin authorization;
+courier sends reject these IDs. Android `zaKiAdminStickers` renders the new set
+without adding it to the courier composer. Older APKs retain the text fallback.
+Published on 2026-10-20: `adminChatSend`, `courierChatSend` and Hosting
+(`index-IuTWOHnz.js`). All 17 callable endpoints reject anonymous empty requests
+with 403 PERMISSION_DENIED. A new APK is still required for graphics on phones;
+no APK or Windows installer was released. All 13 installer hashes were preserved.
+Validation: `npm run test:chats`, staged web build (`index-IuTWOHnz.js`),
+isolated `npm run test:chat:emulator` (all six admin IDs sent/read; courier sends
+rejected), and Android `compileDebugKotlin` passed.
+`utils/chatClipboard.ts` reads image/video files from user paste events. Pasting
+into the composer or media dialog reuses compression/preview and requires explicit
+Send; text/link paste remains native. Browser clipboard file support varies;
+file selection remains available. Pasted drafts clear on room/account changes.
+Clipboard media and sticker rendering were published to Hosting on 2026-10-20,
+bundle `index-Csjb5N7C.js`; chat UI tests and production build passed. All 13
+installer hashes were preserved; no Functions or installer release was required.
+Images are decoded onto canvas, resized to <=1280 px and re-encoded as JPEG
+<=200 KiB (no source metadata). Browser MediaRecorder/canvas re-encodes video,
+maximum 30 s / 650 KiB, <=640 px, bounded bitrate; MP4 preferred, WebM fallback.
+Audio is routed into the recording and not to speakers; cancellation, backgrounding,
+account/room changes and component disposal stop processing and release streams,
+frames and AudioContext. Oversized/unsupported videos show an actionable error.
+Compressed output is previewed before sending. Private Firestore attachment
+storage is reused; no public media URLs/new Storage permissions are introduced.
+The 650 KiB binary bound keeps the base64 attachment below Firestore's 1 MiB limit.
+
+`adminChatDeliveryOptions` returns a projected list of recent orders for the chat;
+`adminChatDeliveryPreview` validates a selected reference without posting it.
+`adminChatSend` resolves ORDER/LOCATION cards from authoritative delivery/courier
+records. It whitelists addresses, coordinates, status, courier display name and
+amount; client phones, recipient codes, internal comments and full trails are
+excluded. Location choices: pickup, destination, last known assigned-courier GPS
+with measurement time. Cards are snapshots, not live tracking or reassignment.
+Known order city must match the selected chat; scoped admins cannot share an old
+unassigned order with unknown city. Global admins explicitly choose its destination
+chat. Retrying preserves the original snapshot; deleting a message removes shared
+card data or the video attachment too.
+
+Deliveries detail and the busy-courier map popup link to a prefilled Chats share
+dialog. No link sends automatically: the administrator selects the chat and reviews
+before posting. Android renders the shared cards/map links and plays private short
+MP4/WebM videos through VideoView, pausing on background and removing temporary
+files on close. Older clients retain plain-text order/location summaries; video
+playback requires the new client build.
+
+Validation: isolated chat emulator tests exercise actual 650 KiB Firestore writes,
+private media reads, invalid bounds/container claims, projected sharing, city scopes,
+forged GPS rejection, idempotent snapshots and deletion. `npm run test:chats` includes
+actual dialog preview/cancellation/stale-response checks. A synthetic local browser
+media check compressed a 525678-byte sound/video MP4 to 92122 bytes, 640x360 with
+nonzero decoded audio, and compressed a PNG to 13592-byte JPEG. Android JVM tests,
+assembleDebug and lintDebug pass. On 2026-10-20 all 18 chat Functions and the web
+panel were published to auva-70253 / zakitaksometr (bundle index-CyN-be14.js).
+All 17 callable endpoints reject anonymous empty requests with 403 PERMISSION_DENIED.
+The web output was copied from .verification/chat-media-admin without clearing
+Hosting; all 12 existing local installer hashes were preserved. This deployment
+does not publish an updated Android APK or Windows installer. Real device media
+playback and authenticated push checks remain manual; no production test messages,
+pushes or administrator-grant changes were made.
+
+## Google Play bundle 1.10.17 (2026-10-20)
+
+Signed upload artifact: `.release/google-play-1.10.17/ZaKi-Courier-1.10.17-play.aab`
+(versionCode 39), alongside R8 `mapping.txt` and Russian release notes.
+Build, 32 JVM tests, release lint and signature/ZIP checks passed; details and hash
+in `android/play/verification.md`. Console upload remains blocked as recorded in
+`android/play/console-status.md`; this is a prepared bundle, not a published release.
+
+### Courier inline sends and hold-to-record (published 2026-10-20)
+
+Android `ChatComposer.kt` records while the microphone is held and sends on release;
+cancelled gestures, backgrounding and room disposal discard the recording. A newly
+granted microphone permission requires a fresh press. TalkBack exposes start/send
+actions. Recording auto-sends at 60 seconds. `CourierChatViewModel.kt` keeps local
+outgoing bubbles per room through compression, sending and retryable errors, uses
+the server's UID-prefixed message IDs for reconciliation and reuses the same request
+ID/payload on retry. Pending bubbles are in memory, not a durable offline queue.
+Text and sticker sends appear immediately; selecting media begins inline sending.
+Photos use the existing metadata-free JPEG compressor (<=180 KiB).
+`ChatVideoCompressor.kt` uses Media3 Transformer 1.4.1 for H.264/AAC MP4, 24 fps,
+480x480 fit, duration-based video bitrate and 32 kbps audio; input duration must
+be 0.5–30 seconds and output must fit 650 KiB. Compression times out after 3 minutes
+and releases its transformer/temp file on completion or cancellation. Unsupported
+or oversized output remains a retryable bubble. `courier-chat.ts` accepts VIDEO
+from authorized couriers through the existing bounded private attachment contract;
+POLL remains admin-only. Published on 2026-10-20: `courierChatSend` revision 7 is
+ACTIVE and rejects an anonymous empty request with HTTP 403 PERMISSION_DENIED.
+Android APK 1.10.18 (versionCode 40) passed release JVM tests, assembleRelease and
+lintRelease with full Kotlin recompilation (`-Pkotlin.incremental=false` avoids
+stale top-level Kotlin metadata). Its signer matches 1.10.16, permitting an in-place
+sideload update. Signature, package/version and 16 KiB ZIP alignment were verified.
+Downloads on `https://zakitaksometr.web.app`:
+`/downloads/ZaKi-Taksometr-v1.10.18-release-SIGNED.apk` and
+`/downloads/ZaKi-Taksometr-latest.apk`. Both returned HTTP 200 and full SHA-256
+`181d5ab20d7b95dd24ddd561a3dc2f3c300480631a11d72c326d8005d46fdc61`.
+Hosting version `8ba7819a45a86994` preserves all 26 other live file hashes and the
+live Hosting configuration. Release reports and R8 mapping are retained in
+`.release/chat-inline-1.10.18/`. No mandatory-upgrade setting, Windows installer,
+Google Play release or production chat message was changed.
+Verification: chat emulator suite (courier video send/retry, private reads, invalid
+containers/durations and unauthorized sends), Android testDebugUnitTest,
+assembleDebug and lintDebug. Hold/release gestures and device codec behavior still
+require a real-device check.

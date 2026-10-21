@@ -14,6 +14,9 @@ sealed class Screen(val route: String) {
     data object DailyStats : Screen("daily_stats")
     data object Operations : Screen("operations")
     data object CourierNotifications : Screen("courier_notifications")
+    data object CourierChats : Screen("courier_chats?chatId={chatId}") {
+        fun createRoute(chatId: String = "") = "courier_chats?chatId=${android.net.Uri.encode(chatId)}"
+    }
     data object History : Screen("history")
     data object DeliveryDetail : Screen("delivery_detail/{deliveryId}") {
         fun createRoute(deliveryId: String) = "delivery_detail/$deliveryId"

@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.messaging.FirebaseMessaging
 import com.zaki.taksometr.domain.model.AppVersionConfig
 import com.zaki.taksometr.domain.model.User
 import com.zaki.taksometr.domain.model.UserRole
@@ -72,6 +73,20 @@ class AuthRepositoryImpl @Inject constructor(
             // A previous applicant session must never leak into a password login.
             FirebaseAuth.getInstance().signOut()
 
+            // The main app login establishes the session used by chat as well.
+            // Never derive authentication from a locally saved courier ID.
+            if (user.role == UserRole.COURIER) {
+                val response = functions.getHttpsCallable("courierChatLogin")
+                    .call(mapOf("login" to login, "password" to password)).await().getData() as? Map<*, *>
+                val token = response?.get("token") as? String
+                    ?: return Resource.Error("Не удалось подтвердить вход. Повторите попытку")
+                val session = FirebaseAuth.getInstance().signInWithCustomToken(token).await()
+                if (session.user?.uid != user.id) {
+                    FirebaseAuth.getInstance().signOut()
+                    return Resource.Error("Не удалось подтвердить аккаунт")
+                }
+            }
+
             // Save session
             prefs.edit()
                 .putString(Constants.PREF_USER_ID, user.id)
@@ -118,6 +133,15 @@ class AuthRepositoryImpl @Inject constructor(
         ShiftTrackingService.stop(context)
         com.zaki.taksometr.service.LocationTrackingService.stopService(context)
         com.zaki.taksometr.util.BalanceNotification.clear(context)
+        com.zaki.taksometr.util.ChatNotification.clear(context)
+        if (FirebaseAuth.getInstance().currentUser?.uid == getSavedUserId() && getSavedUserRole() == UserRole.COURIER) {
+            try { kotlinx.coroutines.withTimeout(3000) {
+                val token = FirebaseMessaging.getInstance().token.await()
+                functions.getHttpsCallable("courierChatUnregisterDevice").call(mapOf("fcmToken" to token)).await()
+            } } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException && e !is kotlinx.coroutines.TimeoutCancellationException) throw e
+            }
+        }
         FirebaseAuth.getInstance().signOut()
         prefs.edit()
             .remove(Constants.PREF_USER_ID)
@@ -190,6 +214,10 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun updateFcmToken(token: String) {
         val userId = prefs.getString(Constants.PREF_USER_ID, null) ?: return
+        if (FirebaseAuth.getInstance().currentUser?.uid == userId && getSavedUserRole() == UserRole.COURIER) {
+            try { functions.getHttpsCallable("courierChatRegisterDevice").call(mapOf("fcmToken" to token)).await() }
+            catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e }
+        }
         firestore.collection(Constants.COLLECTION_USERS)
             .document(userId)
             .update("fcmToken", token)

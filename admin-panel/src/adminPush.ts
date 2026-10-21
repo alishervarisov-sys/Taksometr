@@ -1,7 +1,8 @@
 import { initializeApp } from 'firebase/app';
+import { onAuthStateChanged } from 'firebase/auth';
 import { deleteToken, getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
 import { httpsCallable } from 'firebase/functions';
-import { functions } from './firebase';
+import { auth, functions } from './firebase';
 
 // The existing database client uses an Android app ID. Messaging needs the
 // registered zakitaksometr WEB app; retrieved by its exact Firebase app ID.
@@ -30,7 +31,7 @@ export async function enableAdminWebPush(adminId: string, vapidKey: string, requ
   const permission = requestPermission ? await Notification.requestPermission() : Notification.permission;
   if (permission !== 'granted') throw new Error('Разрешите уведомления для этого сайта в настройках браузера.');
   const registration = await navigator.serviceWorker.register(
-    '/firebase-messaging-sw.js?v=2',
+    '/firebase-messaging-sw.js?v=3',
     { scope: '/firebase-cloud-messaging-push-scope', updateViaCache: 'none' },
   );
   if (!registration.active) {
@@ -74,5 +75,53 @@ export async function listenToAdminPush(adminId: string, refresh: () => void) {
   return onMessage(getMessaging(pushApp), async payload => {
     if (payload.data?.adminId !== adminId || payload.data?.type !== 'BALANCE_TOP_UP_REQUEST') return;
     refresh();
+  });
+}
+
+// Chat subscriptions are tied to a verified Firebase UID, independently of the legacy panel ID.
+export async function enableAdminChatPush(vapidKey: string) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Войдите в учётную запись администратора чатов.');
+  if (!await isSupported() || !window.isSecureContext) throw new Error('Откройте панель по HTTPS в браузере с поддержкой push.');
+  if (!vapidKey) throw new Error('Публичный ключ Web Push ещё не подключён в настройках уведомлений.');
+  if (await Notification.requestPermission() !== 'granted') throw new Error('Разрешите уведомления для этого сайта.');
+  const registration = await navigator.serviceWorker.register('/firebase-messaging-sw.js?v=3', {scope: '/firebase-cloud-messaging-push-scope', updateViaCache: 'none'});
+  const worker = registration.installing || registration.waiting;
+  if (!registration.active && worker) await new Promise<void>((resolve, reject) => {
+    const changed = () => { if (worker.state === 'activated') resolve(); if (worker.state === 'redundant') reject(new Error('Не удалось включить push.')); };
+    worker.addEventListener('statechange', changed); changed();
+  });
+  const token = await getToken(getMessaging(pushApp), {vapidKey, serviceWorkerRegistration: registration});
+  if (!token || auth.currentUser?.uid !== uid) return;
+  await httpsCallable(functions, 'adminChatRegisterDevice')({token});
+  if (auth.currentUser?.uid !== uid) return;
+  localStorage.setItem('adminChatPushToken', token);
+  await setAdminChatPushSession(uid);
+}
+export async function setAdminChatPushSession(uid: string | null) {
+  if (!('caches' in window)) return;
+  const cache = await caches.open('zaki-chat-admin-session');
+  await cache.put('/chat-admin-session', new Response(JSON.stringify({uid})));
+}
+export async function disableAdminChatPush() {
+  await setAdminChatPushSession(null);
+  const token = localStorage.getItem('adminChatPushToken');
+  localStorage.removeItem('adminChatPushToken');
+  if (token && auth.currentUser) await Promise.race([
+    httpsCallable(functions, 'adminChatRegisterDevice')({token, enabled: false}).catch(() => {}),
+    new Promise(resolve => window.setTimeout(resolve, 2000)),
+  ]);
+}
+
+export function observeAdminChatPushSession() {
+  return onAuthStateChanged(auth, user => {
+    void (async () => {
+      if (!('caches' in window)) return;
+      const cache = await caches.open('zaki-chat-admin-session');
+      const response = await cache.match('/chat-admin-session');
+      const session = response ? await response.json() : null;
+      if (auth.currentUser?.uid !== user?.uid) return;
+      if (!user || session?.uid !== user.uid) await setAdminChatPushSession(null);
+    })().catch(() => {});
   });
 }

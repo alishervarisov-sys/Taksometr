@@ -123,3 +123,16 @@ minVersionCode не изменялись. Mapping в Crashlytics в режиме
 Рабочие заказы не принимались, другие аккаунты и заказы не менялись.
 Это расширяет первоначальный smoke check, но не заменяет полный GPS/boot,
 16 KB runtime, Play App Signing и модерацию.
+
+## Google Play release 1.10.17 — 20.10.2026
+
+- Package: `com.zaki.taksometr`, versionName `1.10.17`, versionCode `39`.
+- Signed AAB: `.release/google-play-1.10.17/ZaKi-Courier-1.10.17-play.aab`.
+- SHA-256: `2a4e213f05c35c566ac95d65f163e865328322d451da4993768293683a1b79fd`.
+- Existing Play upload certificate reused; jarsigner verification passed.
+- `testDebugUnitTest lintRelease bundleRelease -PpreparePlayRelease`: BUILD SUCCESSFUL; 32 tests, zero failures/errors; lint zero errors (121 warnings, 6 hints).
+- Bundle ZIP/ELF audit passed; no native libraries packaged. Device and Play installation checks remain outstanding.
+- Release includes current courier chats, private media and delivery/location cards from the working tree.
+- Release directory also contains `mapping.txt` and `release-notes-ru.txt`.
+- Crashlytics mapping upload disabled for preparation. Production minVersionCode unchanged.
+- Not uploaded/published: previously recorded Play Console access rejection remains unresolved; see `console-status.md`. Content/Data safety and privacy disclosures must be reviewed for chat media before submission.

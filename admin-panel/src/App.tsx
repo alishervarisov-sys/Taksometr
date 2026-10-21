@@ -21,10 +21,11 @@ import TaxiDrivers from './pages/TaxiDrivers';
 import AppVersions from './pages/AppVersions';
 import SmartDispatch from './pages/SmartDispatch';
 import DispatcherRequests from './pages/DispatcherRequests';
+import CourierChats from './pages/CourierChats';
 import { CrmProvider } from './components/Crm';
 import Login from './pages/Login';
 import { BalanceRequestsProvider } from './components/BalanceRequests';
-import { disableAdminWebPush, notifyWindowsLogout } from './adminPush';
+import { disableAdminWebPush, disableAdminChatPush, observeAdminChatPushSession, notifyWindowsLogout } from './adminPush';
 import { signOut } from 'firebase/auth';
 import { auth } from './firebase';
 
@@ -84,6 +85,7 @@ const cachedPages: CachedPage[] = [
   { path: '/deliveries', render: adminId => <Deliveries adminId={adminId} /> },
   { path: '/smart-dispatch', render: adminId => <SmartDispatch adminId={adminId} /> },
   { path: '/clients', render: adminId => <Clients adminId={adminId} /> },
+  { path: '/chats', render: () => <CourierChats /> },
   { path: '/dispatcher-requests', render: adminId => <DispatcherRequests adminId={adminId} /> },
   { path: '/map', render: adminId => <MapView adminId={adminId} /> },
   { path: '/tracking', render: adminId => <Tracking adminId={adminId} /> },
@@ -144,6 +146,7 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
 };
 
 function App() {
+  useEffect(() => observeAdminChatPushSession(), []);
   // Restore synchronously so a push deep link is not redirected to /login
   // before the cached session has been loaded.
   const [initialSession] = useState<{ id: string | null; role: 'ADMIN' | 'SUPER_ADMIN' | null }>(() => {
@@ -165,6 +168,7 @@ function App() {
   };
 
   const handleLogout = async () => {
+    await disableAdminChatPush();
     await signOut(auth).catch(() => {});
     if (adminId) await disableAdminWebPush(adminId).catch(() => {});
     setIsAuthenticated(false);

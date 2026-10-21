@@ -89,6 +89,10 @@ object Strings {
         "tg" to "Асосӣ", "ru" to "Главная", "en" to "Home"
     )
 
+    val chatsTab = mapOf(
+        "tg" to "Чатҳо", "ru" to "Чаты", "en" to "Chats"
+    )
+
     val ordersTab = mapOf(
         "tg" to "Фармоишҳо", "ru" to "Заказы", "en" to "Orders"
     )

@@ -7,6 +7,7 @@ import {
   ListItemButton, ListItemIcon, ListItemText, IconButton, Divider, Badge, Button
 } from '@mui/material';
 import {
+  Chat as ChatIcon,
   Dashboard as DashboardIcon,
   People as PeopleIcon,
   LocalShipping as DeliveryIcon,
@@ -55,6 +56,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
     { text: 'Комиссия', icon: <WalletIcon />, path: '/commission' },
     { text: 'Логины', icon: <KeyIcon />, path: '/credentials' },
     ...(isSuperAdmin ? [{ text: 'Админы', icon: <AdminIcon />, path: '/admins' }] : []),
+    { text: 'Чаты курьеров', icon: <ChatIcon />, path: '/chats' },
     { text: 'Карта', icon: <MapIcon />, path: '/map' },
     { text: 'Трекинг', icon: <TimelineIcon />, path: '/tracking' },
     { text: 'Статистика', icon: <StatsIcon />, path: '/statistics' },

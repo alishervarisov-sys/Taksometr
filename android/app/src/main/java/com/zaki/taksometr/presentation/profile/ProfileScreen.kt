@@ -51,6 +51,7 @@ fun ProfileScreen(
     onDaysClick: () -> Unit,
     onTransactionsClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onChatsClick: () -> Unit,
     openTopUpInitially: Boolean = false,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
@@ -145,6 +146,7 @@ fun ProfileScreen(
                 selected = CourierTab.PROFILE,
                 onHome = onBack,
                 onOrders = onHistoryClick,
+                onChats = onChatsClick,
                 onProfile = {}
             )
         }

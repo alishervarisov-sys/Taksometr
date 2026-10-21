@@ -53,6 +53,12 @@ class ZaKiFirebaseMessagingService : FirebaseMessagingService() {
         val type = message.data["type"]
 
         when (type) {
+            "COURIER_CHAT" -> {
+                if (message.data["courierId"] == authRepository.getSavedUserId()) {
+                    com.zaki.taksometr.util.ChatNotification.show(this, message.data)
+                }
+                return
+            }
             "LOW_BALANCE", "BALANCE_RECOVERED", "BALANCE_TOP_UP" -> {
                 CoroutineScope(Dispatchers.IO).launch {
                     val userId = prefs.getString(Constants.PREF_USER_ID, "").orEmpty()

@@ -1,8 +1,9 @@
+import {useNavigate} from 'react-router-dom';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Box, Typography, Card, CardContent, Chip, List, ListItem,
   ListItemText, ListItemButton, IconButton, Tooltip, CircularProgress,
-  Snackbar, Alert, ToggleButton, ToggleButtonGroup, Divider, LinearProgress
+  Snackbar, Alert, ToggleButton, ToggleButtonGroup, Divider, LinearProgress, Button
 } from '@mui/material';
 import { MyLocation, TrendingUp, Flag } from '@mui/icons-material';
 import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore';
@@ -83,6 +84,7 @@ const mapContainerStyle = {
 };
 
 const MapView: React.FC<MapViewProps> = ({ adminId }) => {
+  const navigate = useNavigate();
   const [couriers, setCouriers] = useState<CourierLocation[]>([]);
   const [ordersByCourier, setOrdersByCourier] = useState<Record<string, ActiveOrder>>({});
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
@@ -493,6 +495,7 @@ const MapView: React.FC<MapViewProps> = ({ adminId }) => {
                         {order.destinationAddress && (
                           <Typography variant="caption" display="block">Куда: {order.destinationAddress}</Typography>
                         )}
+                        <Button size="small" onClick={() => navigate(`/chats?deliveryId=${encodeURIComponent(order.id)}&share=LOCATION&source=COURIER`)}>Поделиться местоположением в чате</Button>
                       </Box>
                     )}
                   </Box>

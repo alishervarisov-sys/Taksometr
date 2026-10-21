@@ -19,7 +19,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const finishLogin = (id: string, role: 'ADMIN' | 'SUPER_ADMIN') => {
     const returnTo = location.state?.returnTo;
     onLogin(id, role);
-    navigate(typeof returnTo === 'string' && /^\/commission(?:\?|$)/.test(returnTo) ? returnTo : '/', { replace: true });
+    navigate(typeof returnTo === 'string' && /^\/(?:commission|chats)(?:\?|$)/.test(returnTo) ? returnTo : '/', { replace: true });
   };
   const [login, setLogin] = useState('');
   const [password, setPassword] = useState('');

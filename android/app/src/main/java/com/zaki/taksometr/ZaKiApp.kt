@@ -74,6 +74,9 @@ class ZaKiApp : Application() {
             }
 
             val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(CHAT_CHANNEL_ID, "Чаты курьеров", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Сообщения общего чата города и личных переписок"
+            })
             manager.createNotificationChannel(trackingChannel)
             manager.createNotificationChannel(notificationChannel)
             manager.createNotificationChannel(newOrderChannel)
@@ -86,5 +89,6 @@ class ZaKiApp : Application() {
         const val NOTIFICATION_CHANNEL_ID = "zaki_notifications"
         const val NEW_ORDER_CHANNEL_ID = "zaki_new_orders"
         const val SHIFT_CHANNEL_ID = "zaki_shift"
+        const val CHAT_CHANNEL_ID = "zaki_chat"
     }
 }

@@ -18,8 +18,8 @@ android {
         applicationId = "com.zaki.taksometr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 35
-        versionName = "1.10.13"
+        versionCode = 40
+        versionName = "1.10.18"
 
         // Public URLs only; defaults are published in the tracked gradle.properties.
         for (name in listOf("PRIVACY_POLICY_URL", "ACCOUNT_DELETION_URL")) {
@@ -119,6 +119,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.0")
     implementation("androidx.hilt:hilt-work:1.1.0")
     kapt("androidx.hilt:hilt-compiler:1.1.0")
+
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")

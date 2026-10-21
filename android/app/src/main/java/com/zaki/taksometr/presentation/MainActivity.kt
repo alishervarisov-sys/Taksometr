@@ -30,6 +30,9 @@ import com.zaki.taksometr.util.LocalizationManager
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.CancellationException
+import com.google.firebase.messaging.FirebaseMessaging
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -38,8 +41,19 @@ class MainActivity : ComponentActivity() {
 
     private val appVersionViewModel: AppVersionViewModel by viewModels()
     private val topUpRequested = mutableStateOf(false)
+    private val requestedChat = mutableStateOf<String?>(null)
 
     private fun handleBalanceIntent(intent: Intent?) {
+        val savedCourier = authRepository.getSavedUserId()
+        if ((intent?.action == com.zaki.taksometr.util.ChatNotification.ACTION || intent?.getStringExtra("type") == "COURIER_CHAT") &&
+            savedCourier != null && (intent?.getStringExtra("chatCourierId") ?: intent?.getStringExtra("courierId")) == savedCourier) {
+            requestedChat.value = intent.getStringExtra("chatId")
+            intent.action = null
+            intent.removeExtra("type")
+            intent.removeExtra("chatId")
+            intent.removeExtra("chatCourierId")
+            intent.removeExtra("courierId")
+        }
         if (intent?.action == BalanceNotification.ACTION_TOP_UP &&
             intent.getStringExtra(BalanceNotification.EXTRA_COURIER_ID) == authRepository.getSavedUserId()) {
             topUpRequested.value = true
@@ -76,8 +90,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             LaunchedEffect(Unit) {
+                var registeredCourier: String? = null
                 authRepository.getCurrentUser().collect { user ->
                     if (user?.lowBalanceNotificationActive != true) BalanceNotification.clear(this@MainActivity)
+                    if (user == null) registeredCourier = null
+                    if (user?.role == UserRole.COURIER && user.id != registeredCourier) {
+                        try {
+                            val token = FirebaseMessaging.getInstance().token.await()
+                            if (authRepository.getSavedUserId() == user.id) {
+                                authRepository.updateFcmToken(token)
+                                registeredCourier = user.id
+                            }
+                        } catch (e: Exception) { if (e is CancellationException) throw e }
+                    }
                 }
             }
             val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
@@ -115,6 +140,14 @@ class MainActivity : ComponentActivity() {
                                 startDestination = startDestination
                             )
                             val backStackEntry by navController.currentBackStackEntryAsState()
+                            LaunchedEffect(requestedChat.value, backStackEntry?.destination?.route) {
+                                val chatId = requestedChat.value
+                                if (chatId != null && backStackEntry != null && authRepository.isLoggedIn() &&
+                                    authRepository.getSavedUserRole() == UserRole.COURIER && backStackEntry?.destination?.route != Screen.Auth.route) {
+                                    navController.navigate(Screen.CourierChats.createRoute(chatId)) { launchSingleTop = true }
+                                    requestedChat.value = null
+                                }
+                            }
                             LaunchedEffect(topUpRequested.value, backStackEntry?.destination?.route) {
                                 if (topUpRequested.value && backStackEntry != null && authRepository.isLoggedIn() &&
                                     authRepository.getSavedUserRole() == UserRole.COURIER &&

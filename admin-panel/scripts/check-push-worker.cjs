@@ -64,5 +64,15 @@ async function push(listeners, message = payload) {
   session = { adminId: 'different-admin' };
   await push(startWorker(), { data: { ...payload.data, type: 'DISPATCHER_REQUEST' } });
   assert.equal(shown.length, 3, 'Dispatcher requests remain isolated to their administrator');
+  session = {uid: 'verified-admin'};
+  const chat = {data: {type: 'ADMIN_CHAT', uid: 'verified-admin', chatId: 'city-chat', messageId: 'one', title: 'ZaKi', body: 'Сообщение'}};
+  await push(startWorker(), chat);
+  assert.equal(shown.length, 4, 'Chat push survives a worker restart');
+  assert.equal(shown[3][1].data.url, '/chats?chatId=city-chat');
+  session = {uid: 'another-admin'};
+  await push(startWorker(), chat);
+  session = {uid: null};
+  await push(startWorker(), chat);
+  assert.equal(shown.length, 4, 'Chat push is suppressed after logout and Firebase account switches');
   console.log('Web Push checks passed: worker restart, closed tabs, unrelated visible page, account isolation, malformed payload and click navigation.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

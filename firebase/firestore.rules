@@ -2,6 +2,67 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // courierChats: server-owned CITY/DIRECT metadata; messages have immutable
+    // senderId/text/createdAt/sequence. Only Functions write rooms and receipts.
+    function chatCourier() {
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return user.role == 'COURIER' && user.get('isBlocked', false) != true
+        && (user.get('selfRegistered', false) != true || user.get('onboardingStatus', '') == 'APPROVED');
+    }
+    function canonicalChatCity(room) {
+      return exists(/databases/$(database)/documents/courierChatProfiles/$(request.auth.uid))
+        && get(/databases/$(database)/documents/courierChatProfiles/$(request.auth.uid)).data.city
+          == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('city', '')
+        && room.get('cityKey', '') == get(/databases/$(database)/documents/courierChatProfiles/$(request.auth.uid)).data.cityKey;
+    }
+    function chatAdminGrant() {
+      return exists(/databases/$(database)/documents/courierChatAdmins/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/courierChatAdmins/$(request.auth.uid)).data
+        : (exists(/databases/$(database)/documents/courierReviewAdmins/$(request.auth.uid))
+          ? get(/databases/$(database)/documents/courierReviewAdmins/$(request.auth.uid)).data : {'enabled': false});
+    }
+    function chatAdminAccess(room) {
+      let grant = chatAdminGrant();
+      return grant.get('enabled', false) == true
+        && (grant.get('cityKeys', []).size() == 0 || room.get('cityKey', '') in grant.cityKeys)
+        && (room.get('kind', '') == 'CITY' || request.auth.uid in room.get('members', []));
+    }
+    function canReadChat(room) {
+      return request.auth != null && (chatAdminAccess(room) || (chatCourier()
+        && (room.get('city', '') == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('city', '') || canonicalChatCity(room))
+        && (room.get('kind', '') == 'CITY' || request.auth.uid in room.get('members', []))));
+    }
+    match /courierChats/{chatId} {
+      allow read: if canReadChat(resource.data);
+      allow write: if false;
+      match /messages/{messageId} {
+        allow read: if canReadChat(get(/databases/$(database)/documents/courierChats/$(chatId)).data);
+        allow write: if false;
+        match /votes/{uid} {
+          allow read: if request.auth != null && request.auth.uid == uid
+            && canReadChat(get(/databases/$(database)/documents/courierChats/$(chatId)).data);
+          allow write: if false;
+        }
+      }
+      match /attachments/{attachmentId} {
+        allow read: if canReadChat(get(/databases/$(database)/documents/courierChats/$(chatId)).data);
+        allow write: if false;
+      }
+      match /receipts/{userId} {
+        allow read: if canReadChat(get(/databases/$(database)/documents/courierChats/$(chatId)).data)
+          && (request.auth.uid == userId || get(/databases/$(database)/documents/courierChats/$(chatId)).data.kind == 'DIRECT');
+        allow write: if false;
+      }
+    }
+    match /courierChatLoginLimits/{id} { allow read, write: if false; }
+    match /courierChatSendLimits/{id} { allow read, write: if false; }
+    match /courierChatCities/{id} { allow read, write: if false; }
+    match /courierChatProfiles/{id} { allow read, write: if false; }
+    match /courierChatAdmins/{id} { allow read, write: if false; }
+    match /courierChatAdminDevices/{id} { allow read, write: if false; }
+    match /courierChatDevices/{id} { allow read, write: if false; }
+    match /courierChatPushDeliveries/{id} { allow read, write: if false; }
+
     // Users collection - allow read for login verification
     match /users/{userId} {
       allow read: if true;

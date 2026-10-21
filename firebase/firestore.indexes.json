@@ -1,6 +1,18 @@
 {
   "indexes": [
     {
+      "collectionGroup": "courierChats", "queryScope": "COLLECTION",
+      "fields": [{ "fieldPath": "cityKey", "order": "ASCENDING" }, { "fieldPath": "members", "arrayConfig": "CONTAINS" }]
+    },
+    {
+      "collectionGroup": "courierChats",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "city", "order": "ASCENDING" },
+        { "fieldPath": "members", "arrayConfig": "CONTAINS" }
+      ]
+    },
+    {
       "collectionGroup": "courierApplications",
       "queryScope": "COLLECTION",
       "fields": [
@@ -200,6 +212,7 @@
     }
   ],
   "fieldOverrides": [
+    { "collectionGroup": "courierChatPushDeliveries", "fieldPath": "expireAt", "ttl": true, "indexes": [] },
     {
       "collectionGroup": "courierOtpChallenges",
       "fieldPath": "expireAt",

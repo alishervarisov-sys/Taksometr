@@ -71,13 +71,16 @@ fun HomeScreen(
     onStartDelivery: () -> Unit,
     onOrdersMapClick: () -> Unit,
     onNotificationsClick: () -> Unit,
+    onChatsClick: () -> Unit,
     onProfileClick: () -> Unit,
     onLogout: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
-    notificationsViewModel: CourierNotificationsViewModel = hiltViewModel()
+    notificationsViewModel: CourierNotificationsViewModel = hiltViewModel(),
+    chatViewModel: com.zaki.taksometr.presentation.chat.CourierChatViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
     val inboxState by notificationsViewModel.state.collectAsState()
+    val chatState by chatViewModel.state.collectAsState()
     val context = LocalContext.current
     var lastOpenedActiveId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -143,6 +146,7 @@ fun HomeScreen(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                chatViewModel.refresh()
                 viewModel.refreshCurrentDeliverySelection()?.let { lastOpenedActiveId = it }
                 greetingHour = Greeting.currentHour()
                 notificationsViewModel.refresh()
@@ -335,7 +339,9 @@ fun HomeScreen(
                 selected = CourierTab.HOME,
                 onHome = {},
                 onOrders = onOrdersMapClick,
-                onProfile = onProfileClick
+                onProfile = onProfileClick,
+                onChats = onChatsClick,
+                hasUnreadChats = chatState.rooms.any { it.unread > 0 }
             )
         }
     ) { paddingValues ->
