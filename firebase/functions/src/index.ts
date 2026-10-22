@@ -1,4 +1,5 @@
-﻿import * as functions from "firebase-functions";
+import {compactSms, smsFits} from "./sms-text";
+import * as functions from "firebase-functions";
 import * as admin from "firebase-admin";
 import * as crypto from "crypto";
 import {createChatAdminService, notifyChatAdmins} from "./chat-admin";
@@ -144,6 +145,8 @@ function normalizePhone(raw: string | undefined | null): string | null {
  * Never throws: failures are logged so they cannot break the delivery flow.
  */
 async function sendSms(telephoneRaw: string, text: string): Promise<boolean> {
+  text = compactSms(text);
+  if (!smsFits(text)) { console.error("SMS exceeds two segments after compaction", {length: text.length}); return false; }
   const telephone = normalizePhone(telephoneRaw);
 
   if (!telephone) {

@@ -684,6 +684,18 @@ for the four phone/address prefix queries; it prints status/counts only.
 
 ### Cloud Functions
 
+SMS text passes through `firebase/functions/src/sms-text.ts` in both delivery
+and taxi transports. It abbreviates templates and, when necessary, descriptive
+names/addresses; phones, monetary values, confirmation codes/instructions and
+the existing application URL are preserved. All delivery completion paths append
+`https://clck.ru/3TuGb6`. The transport refuses text still exceeding 134 UTF-16
+code units and logs its length (never sends an oversized SMS).
+Verify with `npm run build` then `node lib/sms-text-self-test.js` from
+`firebase/functions/`; tests do not send messages.
+Deployed on 2026-10-22 to `auva-70253`: all 15 SMS-sending callable/scheduled
+entry points updated successfully. TypeScript build, SMS self-test and delivery
+confirmation self-test passed; no paid test SMS was sent.
+
 ```powershell
 cd firebase/functions
 npm run build

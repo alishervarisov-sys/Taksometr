@@ -1,3 +1,4 @@
+import {compactSms, smsFits} from "./sms-text";
 /**
  * ============================================================
  *  ZaKi TAXI — Cloud Functions Module
@@ -52,6 +53,8 @@ function normalizePhone(raw: string | undefined | null): string | null {
 // ─── SMS via Payom.tj ────────────────────────────────────────────────────────
 
 async function sendTaxiSms(telephoneRaw: string, text: string): Promise<void> {
+  text = compactSms(text);
+  if (!smsFits(text)) { console.error("Taxi SMS exceeds two segments after compaction", {length: text.length}); return; }
   const telephone = normalizePhone(telephoneRaw);
   if (!telephone) {
     console.warn(`[Taxi SMS] Skipped — invalid phone: "${telephoneRaw}"`);
