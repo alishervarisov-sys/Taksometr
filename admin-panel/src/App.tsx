@@ -4,6 +4,7 @@ import { ThemeProvider, createTheme, CssBaseline } from '@mui/material';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
 import Couriers from './pages/Couriers';
+import CourierSchedule from './pages/CourierSchedule';
 import Tariffs from './pages/Tariffs';
 import Deliveries from './pages/Deliveries';
 import Clients from './pages/Clients';
@@ -80,6 +81,7 @@ type CachedPage = {
 const cachedPages: CachedPage[] = [
   { path: '/', render: adminId => <Dashboard adminId={adminId} /> },
   { path: '/couriers', render: adminId => <Couriers adminId={adminId} /> },
+  { path: '/courier-schedule', render: () => <CourierSchedule /> },
   { path: '/winner', render: adminId => <Winner adminId={adminId} /> },
   { path: '/tariffs', render: adminId => <Tariffs adminId={adminId} /> },
   { path: '/deliveries', render: adminId => <Deliveries adminId={adminId} /> },

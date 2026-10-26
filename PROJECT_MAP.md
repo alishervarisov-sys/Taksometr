@@ -47,6 +47,7 @@ Firebase project referenced by current configuration: `auva-70253`.
 | Optional proof of delivery | admin `pages/Deliveries.tsx`, Android `presentation/delivery/DeliveryCompletionDialog.kt` | `ActiveDeliveryViewModel.kt`, `DeliveryRepositoryImpl.kt`, backend `delivery-confirmation.ts`, `completeDelivery`, `firebase/firestore.rules` |
 | Background GPS | `service/LocationTrackingService.kt` | `LocationRepositoryImpl.kt`, `RouteSyncWorker.kt`, `util/Constants.kt` |
 | Shift tracking | `service/ShiftTrackingService.kt` | `BootReceiver.kt`, `courier_tracks` rules/indexes |
+| Weekly courier timetable | admin `pages/CourierSchedule.tsx`, Android `presentation/schedule/CourierScheduleComponents.kt` | `domain/model/CourierSchedule.kt`, backend `courier-schedule.ts`, `courierSchedules` rules |
 | Offline synchronization | `service/*SyncWorker.kt` | `data/local/dao/`, `data/local/entity/`, `ZaKiDatabase.kt` |
 | Android data models | `domain/model/` | matching Room entities and backend documents |
 | Android dependency injection | `di/AppModule.kt` | repository interfaces/implementations |
@@ -205,6 +206,9 @@ Active routes/pages:
   Clicking a courier row opens `components/CourierDetailsDialog.tsx`: live profile,
   photos/documents, lifetime delivery totals by status and recent orders.
   Published to `https://zakitaksometr.web.app` on 2026-10-07 (Hosting only).
+- `/courier-schedule` → `CourierSchedule.tsx`: shared Monday–Sunday timetable,
+  individual day editing and bulk assignment to selected/all eligible couriers.
+  Protected Firebase Auth session; existing global reviewer grants are accepted.
 - `/winner` → `Winner.tsx`
 - `/tariffs` → `Tariffs.tsx`
 - `/deliveries` → `Deliveries.tsx`
@@ -534,6 +538,38 @@ the existing `DailyStatsScreen` in `ProfileScreen.kt`. Date boundaries use
 Asia/Dushanbe and deliveries count by `endTime`. Gross minus recorded commission
 is earnings after commission, excluding goods, transfers and top-ups. Summaries
 read synced server data; old shift hours are not reconstructed.
+
+Weekly planning (published 2026-10-26): `functions/src/courier-schedule.ts`
+owns `getAdminCourierSchedule` / `saveAdminCourierSchedule`. Private
+`courierScheduleAdmins/{FirebaseUid}` grants (`enabled: true`, no city scope)
+authorize global schedule administration; missing grants fall back to existing
+global `courierReviewAdmins`. Explicit disabled or city-scoped grants deny access.
+Public roles, legacy adminId and `SUPER_ADMIN` strings never authorize these calls.
+`courierSchedules/{YYYY-MM-DD Monday}` contains timezone `Asia/Dushanbe`, revision,
+updatedAt and rows of courierId/name/city/seven nullable `{startMinute,endMinute}`
+cells. End before start means the next day. Saving atomically checks revision,
+courier eligibility and adjacent-week overnight overlaps; names come from users.
+Only Functions write; authenticated approved couriers and global schedule admins
+can get individual weeks. Listing, private audit rows and grants are denied.
+Android `presentation/schedule/CourierScheduleComponents.kt` listens only while
+STARTED, clears data on auth changes, shows offline cache status, highlights the
+current UID in Profile → «График смен», and shows the scheduled interval on Home.
+Home also reads the previous week for Sunday night shifts. Planned shifts never
+change isOnShift, actual shift sessions, GPS collection or order eligibility.
+Verify with Functions `npm run test:schedule:emulator` (isolated
+`demo-zaki-schedule`), admin `npm run test:schedule` and staged build
+`npm run build -- --outDir ../.verification/courier-schedule-admin`, Android
+`testDebugUnitTest assembleDebug '-Pkotlin.incremental=false'`.
+Both schedule Functions were created in auva-70253/us-central1 on 2026-10-26,
+verified ACTIVE and rejecting anonymous requests with HTTP 401 UNAUTHENTICATED.
+Published Firestore rules exactly match the emulator-tested source. Admin Hosting
+at `https://zakitaksometr.web.app/courier-schedule` runs bundle `index-B0EnR2TA.js`,
+Hosting version `68406732d7791bed`. All 14 existing download hashes and live
+Hosting configuration were retained; all download URLs returned HTTP 200.
+Deployment and verification reports: `.release/courier-schedule-1.10.19/`.
+Android Play AAB 1.10.19 (versionCode 41) is prepared separately; the user will
+upload/publish it. Its embedded admin assets match the published web build.
+No minimum-version setting, courier schedules or grants were changed in production.
 `presentation/components/DispatcherContactButton.kt` adds the +992930309100
 dialer and persistent request drafts to active/fixed-price/history deliveries.
 Deployment requires the new Functions, rules and indexes before distributing
@@ -924,6 +960,18 @@ Signed upload artifact: `.release/google-play-1.10.17/ZaKi-Courier-1.10.17-play.
 Build, 32 JVM tests, release lint and signature/ZIP checks passed; details and hash
 in `android/play/verification.md`. Console upload remains blocked as recorded in
 `android/play/console-status.md`; this is a prepared bundle, not a published release.
+
+Latest prepared Play bundle: **1.10.19 / code 41**, 2026-10-26,
+`.release/google-play-1.10.19/ZaKi-Courier-1.10.19-play.aab` (12,114,044 bytes).
+Existing upload certificate reused. All 36 release JVM tests, lintRelease,
+bundleRelease, jarsigner verification, bundletool validation and ZIP/16 KiB
+configuration checks passed. Embedded Android admin matches the published web
+build byte-for-byte. SHA-256:
+`87cbf294927c04cd97f1835da448870529c0f8baeb8d7ec33e6db278dbf77599`.
+Release folder includes R8 mapping, Russian release notes and verification data.
+Play Console upload/publication belongs to the user; this task did not open Play
+Console or change minimum-version settings. Device/internal-track checks remain
+outstanding. Details: `android/play/verification.md`.
 
 ### Courier inline sends and hold-to-record (published 2026-10-20)
 

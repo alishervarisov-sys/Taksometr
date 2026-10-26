@@ -68,6 +68,13 @@ fun ProfileScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val nightModeState = LocalNightModeState.current
     var showLanguageDialog by remember { mutableStateOf(false) }
+    var showScheduleDialog by rememberSaveable { mutableStateOf(false) }
+    if (showScheduleDialog) {
+        com.zaki.taksometr.presentation.schedule.CourierScheduleDialog(
+            courierId = state.user?.id.orEmpty(),
+            onDismiss = { showScheduleDialog = false }
+        )
+    }
     val prefs = remember {
         context.getSharedPreferences(Constants.PREFS_NAME, android.content.Context.MODE_PRIVATE)
     }
@@ -405,6 +412,9 @@ fun ProfileScreen(
             }
             item {
                 ProfileShortcut(Icons.Default.CalendarMonth, "Итог смены и статистика по дням", onDaysClick)
+            }
+            item {
+                ProfileShortcut(Icons.Default.DateRange, "График смен", { showScheduleDialog = true })
             }
             item {
                 ProfileShortcut(Icons.Default.ReceiptLong, "Комиссии и операции", onTransactionsClick)

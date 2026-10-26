@@ -18,8 +18,8 @@ android {
         applicationId = "com.zaki.taksometr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 40
-        versionName = "1.10.18"
+        versionCode = 41
+        versionName = "1.10.19"
 
         // Public URLs only; defaults are published in the tracked gradle.properties.
         for (name in listOf("PRIVACY_POLICY_URL", "ACCOUNT_DELETION_URL")) {

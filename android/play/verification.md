@@ -1,5 +1,22 @@
 # Проверка подготовки Google Play — 17.10.2026
 
+## Обновление Google Play 1.10.19 — 26.10.2026
+
+- Package: `com.zaki.taksometr`, versionName `1.10.19`, versionCode `41`, targetSdk `36`, debuggable `false`.
+- Подписанный AAB: `.release/google-play-1.10.19/ZaKi-Courier-1.10.19-play.aab`, 12 114 044 байт.
+- SHA-256: `87cbf294927c04cd97f1835da448870529c0f8baeb8d7ec33e6db278dbf77599`.
+- Повторно использован прежний Play upload certificate SHA-256 `67d6dbece76508d021d95daba66972b3de2757c2ee1ffaf998a66db4a0430329`.
+- `testReleaseUnitTest lintRelease bundleRelease -PpreparePlayRelease -Pkotlin.incremental=false`: BUILD SUCCESSFUL in 7m 31s; 36 тестов, 0 ошибок/падений; lint без ошибок, 127 предупреждений.
+- После обновления встроенных assets выполнен дополнительный `bundleRelease -PpreparePlayRelease -Pkotlin.incremental=false`: BUILD SUCCESSFUL in 2m 19s; lintVital успешен, Kotlin/R8 без изменений.
+- Подпись jarsigner и bundletool validate успешны; ZIP целый, конфигурация PAGE_ALIGNMENT_16K, native `.so` отсутствуют.
+- В DEX итогового AAB подтверждены строки графика смен, коллекция `courierSchedules` и обе действующие legal URL. Все пять файлов актуальной встроенной админки совпадают с опубликованным веб-билдом побайтно.
+- Рядом с AAB сохранены `mapping.txt`, `release-notes-ru.txt`, `SHA256SUMS.txt`, результаты сборки, manifest, конфигурация, аудит и `final-artifact.json`.
+- Сборка содержит общий недельный график с выделением текущего курьера, плашку назначенной смены, обновлённую встроенную админку и изменения чатов после 1.10.17.
+- Две функции графика и правила Firestore опубликованы; функции ACTIVE, анонимные запросы отклоняются с HTTP 401. Веб-админка опубликована на `https://zakitaksometr.web.app/courier-schedule`, bundle `index-B0EnR2TA.js`; все 14 загрузок сохранены и доступны.
+- В Play Console сборка не загружалась: владелец выполняет публикацию сам. Новая проверка на устройстве/внутреннем треке не выполнялась. Production minVersionCode, курьеры, назначения смен и права администраторов не менялись. Crashlytics mapping upload отключён для подготовки.
+
+Ниже сохранены результаты предыдущих выпусков.
+
 Приложение **ZaKi — для курьеров**, `com.zaki.taksometr`, 1.10.13 / code 35.
 Разработчик: Алишер Варисов, alishervarisov@gmail.com.
 Публикация в Google Play ещё не выполнена.

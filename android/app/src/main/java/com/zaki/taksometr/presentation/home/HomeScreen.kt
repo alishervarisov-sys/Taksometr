@@ -373,6 +373,10 @@ fun HomeScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
             // Combined courier info + stats card
+            com.zaki.taksometr.presentation.schedule.ScheduledShiftBanner(
+                courierId = state.user?.id.orEmpty(),
+                onOpenProfile = onProfileClick
+            )
              com.zaki.taksometr.presentation.components.TrackingRecoveryNotice(
                  trackingNeeded = state.user?.isOnShift == true || state.activeDelivery != null
              )

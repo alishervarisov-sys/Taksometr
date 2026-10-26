@@ -63,6 +63,22 @@ service cloud.firestore {
     match /courierChatDevices/{id} { allow read, write: if false; }
     match /courierChatPushDeliveries/{id} { allow read, write: if false; }
 
+    // Published weekly timetable: names/city and seven nullable minute intervals.
+    // Server validates all writes; private audit records and grants are never client-readable.
+    function scheduleAdmin() {
+      let grant = exists(/databases/$(database)/documents/courierScheduleAdmins/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/courierScheduleAdmins/$(request.auth.uid)).data
+        : (exists(/databases/$(database)/documents/courierReviewAdmins/$(request.auth.uid))
+          ? get(/databases/$(database)/documents/courierReviewAdmins/$(request.auth.uid)).data : {'enabled': false});
+      return grant.get('enabled', false) == true && grant.get('cityKeys', []).size() == 0;
+    }
+    match /courierSchedules/{weekStart} {
+      allow get: if request.auth != null && (scheduleAdmin() || chatCourier());
+      allow list, write: if false;
+      match /audit/{revisionId} { allow read, write: if false; }
+    }
+    match /courierScheduleAdmins/{uid} { allow read, write: if false; }
+
     // Users collection - allow read for login verification
     match /users/{userId} {
       allow read: if true;

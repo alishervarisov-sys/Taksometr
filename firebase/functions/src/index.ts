@@ -16,6 +16,7 @@ import {createBalanceService} from "./balance-service";
 import {createAdminPushService} from "./admin-push";
 import {createOperationsService} from "./operations-service";
 import {createShiftService} from "./shift-service";
+import {createCourierScheduleService} from "./courier-schedule";
 import {MAX_CONCURRENT_DELIVERIES, reserveCourierWork} from "./courier-capacity";
 import {createCourierOnboarding, courierPhone} from "./courier-onboarding";
 import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuffix, verifyDeliveryConfirmation, requireConfirmedDelivery} from "./delivery-confirmation";
@@ -59,6 +60,9 @@ export const getCourierDispatcherRequests = functions.https.onCall(operationsSer
 export const resolveDispatcherRequest = functions.https.onCall(operationsService.resolveRequest);
 
 const shiftService = createShiftService(db);
+const courierScheduleService = createCourierScheduleService(db);
+export const getAdminCourierSchedule = functions.https.onCall(courierScheduleService.getWeek);
+export const saveAdminCourierSchedule = functions.https.onCall(courierScheduleService.saveWeek);
 export const setCourierShift = functions.https.onCall(shiftService.setShift);
 export const getCourierDaySummary = functions.https.onCall(shiftService.summary);
 export const trackCourierShiftChanges = functions.runWith({failurePolicy: true}).firestore.document("users/{courierId}").onUpdate(async (change, context) => {

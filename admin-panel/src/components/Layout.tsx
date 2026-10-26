@@ -10,6 +10,7 @@ import {
   Chat as ChatIcon,
   Dashboard as DashboardIcon,
   People as PeopleIcon,
+  CalendarMonth as CalendarIcon,
   LocalShipping as DeliveryIcon,
   AttachMoney as TariffIcon,
   Map as MapIcon,
@@ -47,6 +48,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
     { text: 'Курьеры', icon: <PeopleIcon />, path: '/couriers' },
+    { text: 'График смен', icon: <CalendarIcon />, path: '/courier-schedule' },
     { text: 'Победитель месяца', icon: <TrophyIcon sx={{ color: '#FFC107' }} />, path: '/winner' },
     { text: 'Доставки', icon: <DeliveryIcon />, path: '/deliveries' },
     { text: 'Smart Dispatch', icon: <SmartDispatchIcon />, path: '/smart-dispatch' },
