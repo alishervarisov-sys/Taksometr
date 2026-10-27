@@ -8,7 +8,7 @@ import { auth, db, functions } from '../firebase';
 type Cell = { startMinute: number; endMinute: number } | null;
 type Row = { courierId: string; name: string; city: string; days: Cell[] };
 type Week = { weekStart: string; revision: number; rows: Row[]; updatedAt?: number };
-type Loaded = Week & { couriers: Omit<Row, 'days'>[] };
+type Loaded = Week & { couriers: Omit<Row, 'days'>[]; copiedFromWeek?: string | null };
 const dayNames = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 export const addDays = (day: string, count: number) => new Date(Date.parse(`${day}T00:00:00Z`) + count * 86400000).toISOString().slice(0, 10);
 export function monday(day = new Date(Date.now() + 5 * 3600000).toISOString().slice(0, 10)) {
@@ -35,6 +35,7 @@ export default function CourierSchedule() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [copiedFromWeek, setCopiedFromWeek] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [reload, setReload] = useState(0);
@@ -47,12 +48,12 @@ export default function CourierSchedule() {
 
   useEffect(() => onAuthStateChanged(auth, user => {
     generation.current++; setUid(user?.uid || null); setReload(value => value + 1); setRows([]); setReady(false); setBusy(false); setError('');
-    setSelected(new Set()); setEdit(null); dirtyRef.current = false; setDirty(false);
+    setSelected(new Set()); setEdit(null); setCopiedFromWeek(null); dirtyRef.current = false; setDirty(false);
   }), []);
 
   useEffect(() => {
     const request = ++generation.current;
-    setReady(false); setRows([]); setSelected(new Set()); setEdit(null); setError('');
+    setReady(false); setRows([]); setSelected(new Set()); setEdit(null); setCopiedFromWeek(null); setError('');
     dirtyRef.current = false; setDirty(false);
     if (!uid) return;
     let stop = () => {};
@@ -64,6 +65,8 @@ export default function CourierSchedule() {
       const active = new Set(result.couriers.map(row => row.courierId));
       setRows([...merged, ...result.rows.filter(row => !active.has(row.courierId))]);
       setAvailable(active); setRevision(result.revision); revisionRef.current = result.revision; setReady(true);
+      setCopiedFromWeek(result.copiedFromWeek || null);
+      setDirty(!!result.copiedFromWeek);
       stop = onSnapshot(doc(db, 'courierSchedules', weekStart), snapshot => {
         if (request !== generation.current || snapshot.metadata.fromCache || savingRef.current) return;
         const remoteRevision = snapshot.data()?.revision || 0;
@@ -78,7 +81,7 @@ export default function CourierSchedule() {
   }, [uid, weekStart, reload]);
 
   function moveWeek(day: string) {
-    if (dirty && !window.confirm('Несохранённые изменения будут потеряны. Перейти к другой неделе?')) return;
+    if (dirtyRef.current && !window.confirm('Несохранённые изменения будут потеряны. Перейти к другой неделе?')) return;
     setEdit(null); setNotice(''); setWeekStart(monday(day));
   }
   function cell(startTime: string, endTime: string): Cell | undefined {
@@ -122,6 +125,9 @@ export default function CourierSchedule() {
     <Typography color="text.secondary" sx={{ mb: 2 }}>Общий график курьеров · время Душанбе · ночная смена отмечена (+1 день)</Typography>
     {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
     {notice && <Alert severity="success" sx={{ mb: 2 }}>{notice}</Alert>}
+    {ready && copiedFromWeek && <Alert severity="info" sx={{ mb: 2 }}>
+      График перенесён с недели {copiedFromWeek.split('-').reverse().join('.')}. Проверьте смены, внесите изменения при необходимости и нажмите «Опубликовать график».
+    </Alert>}
     {!ready && !busy && <Paper sx={{ p: 3, mb: 2 }}>
       <Typography sx={{ mb: 2 }}>Войдите в подтверждённую учётную запись администратора. Подходит существующая учётная запись проверяющего с доступом ко всем городам.</Typography>
       {uid && <Button onClick={() => void signOut(auth)}>Сменить учётную запись</Button>}
@@ -138,8 +144,8 @@ export default function CourierSchedule() {
       <Button disabled={busy} onClick={() => moveWeek(addDays(weekStart, 7))}>Неделя →</Button>
       <Button disabled={busy} onClick={() => moveWeek(monday())}>Текущая</Button>
       <Button disabled={busy} onClick={() => moveWeek(addDays(monday(), 7))}>Следующая</Button>
-      <Button disabled={busy || !uid} onClick={() => { if (!dirty || window.confirm('Загрузить опубликованный график и сбросить черновик?')) setReload(value => value + 1); }}>Обновить</Button>
-      {ready && <Chip label={revision ? `Опубликован · версия ${revision}` : 'Ещё не опубликован'} size="small" />}
+      <Button disabled={busy || !uid} onClick={() => { if (!dirtyRef.current || window.confirm('Загрузить опубликованный график и сбросить черновик?')) setReload(value => value + 1); }}>Обновить</Button>
+      {ready && <Chip label={revision ? `Опубликован · версия ${revision}` : copiedFromWeek ? 'Перенесён · черновик' : 'Ещё не опубликован'} size="small" />}
     </Box>
     {busy && <CircularProgress size={24} />}
     {ready && <>

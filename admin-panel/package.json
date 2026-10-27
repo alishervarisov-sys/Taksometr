@@ -25,6 +25,7 @@
     "vite": "^5.0.6"
   },
   "scripts": {
+    "test:shortcuts": "node scripts/check-admin-shortcuts.cjs",
     "test:schedule": "node scripts/check-courier-schedule.cjs",
     "test:chats": "node scripts/check-courier-chats.cjs && node scripts/check-chat-push-session.cjs && node scripts/check-chat-sharing.cjs",
     "test:courier-applications": "node scripts/check-courier-applications.cjs",

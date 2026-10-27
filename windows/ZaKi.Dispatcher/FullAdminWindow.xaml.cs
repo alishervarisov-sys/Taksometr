@@ -2,6 +2,7 @@ using System.IO;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.Web.WebView2.Core;
 using ZaKi.Dispatcher.Data;
 using ZaKi.Dispatcher.Models;
@@ -18,6 +19,7 @@ public partial class FullAdminWindow : Window
     private MainWindow? _nativeOrdersWindow;
     private string? _webRoot;
     private string? _routeToRestore;
+    private readonly HashSet<string> _shortcutBindings = new(StringComparer.Ordinal);
 
     public FullAdminWindow(
         LocalDatabase database,
@@ -81,8 +83,19 @@ public partial class FullAdminWindow : Window
                 try
                 {
                     using var message = JsonDocument.Parse(args.WebMessageAsJson);
-                    if (message.RootElement.TryGetProperty("type", out var type) && type.GetString() == "ZAKI_LOGOUT")
+                    if (message.RootElement.ValueKind != JsonValueKind.Object ||
+                        !message.RootElement.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String) return;
+                    if (type.GetString() == "ZAKI_LOGOUT")
                         ((App)Application.Current).SignOut();
+                    if (type.GetString() == "ZAKI_SHORTCUTS" &&
+                        message.RootElement.TryGetProperty("bindings", out var bindings) &&
+                        bindings.ValueKind == JsonValueKind.Array && bindings.GetArrayLength() <= 8)
+                    {
+                        _shortcutBindings.Clear();
+                        foreach (var binding in bindings.EnumerateArray())
+                            if (binding.ValueKind == JsonValueKind.String && binding.GetString() is { Length: <= 40 } value)
+                                _shortcutBindings.Add(value);
+                    }
                 }
                 catch (JsonException) { }
             };
@@ -115,8 +128,56 @@ public partial class FullAdminWindow : Window
 
     private void TestNotifications_Click(object sender, RoutedEventArgs e) => ((App)Application.Current).TestNotifications();
 
+    // WebView handles DOM keys itself. Forward keys when focus is on the native
+    // toolbar too; the shared web handler retains its draft/modal protections.
+    private async void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (AdminWebView.IsKeyboardFocusWithin || AdminWebView.CoreWebView2 is null ||
+            AdminWebView.Visibility != Visibility.Visible) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        if ((modifiers & ModifierKeys.Windows) != 0) return;
+        string? webKey = null;
+        string? code = null;
+        if (key >= Key.F1 && key <= Key.F12)
+        {
+            webKey = code = key.ToString();
+        }
+        else if (key >= Key.D0 && key <= Key.D9)
+        {
+            webKey = ((int)key - (int)Key.D0).ToString();
+            code = "Digit" + webKey;
+        }
+        else if (key >= Key.A && key <= Key.Z)
+        {
+            webKey = key.ToString();
+            code = "Key" + webKey;
+        }
+        if (webKey is null) return;
+        var ctrl = (modifiers & ModifierKeys.Control) != 0;
+        var alt = (modifiers & ModifierKeys.Alt) != 0;
+        var shift = (modifiers & ModifierKeys.Shift) != 0;
+        var bindingName = (ctrl ? "Ctrl+" : "") + (alt ? "Alt+" : "") + (shift ? "Shift+" : "") + code;
+        if (!_shortcutBindings.Contains(bindingName)) return;
+        e.Handled = true;
+        if (e.IsRepeat) return;
+        var options = JsonSerializer.Serialize(new {
+            key = webKey, code, ctrlKey = ctrl, altKey = alt,
+            shiftKey = shift, bubbles = true, cancelable = true
+        });
+        try
+        {
+            var handled = await AdminWebView.CoreWebView2.ExecuteScriptAsync(
+                "!window.dispatchEvent(new KeyboardEvent('keydown', " + options + "));"
+            );
+            if (handled == "true") AdminWebView.Focus();
+        }
+        catch (InvalidOperationException) { /* WebView is closing or reloading. */ }
+    }
+
     private void AdminWebView_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
+        _shortcutBindings.Clear();
         if (_webRoot is null || !Uri.TryCreate(e.Uri, UriKind.Absolute, out var uri)) return;
         if (!uri.Host.Equals("zakitaksometr.web.app", StringComparison.OrdinalIgnoreCase)) return;
 

@@ -11,6 +11,8 @@ import {
   AddressAutocomplete, AddressSuggestion,
 } from '../components/OrderAutocomplete';
 import CreateOrderDialog from '../components/CreateOrderDialog';
+import { useOrderCreationShortcut, useShortcutBindings } from '../components/AdminShortcuts';
+import { formatShortcut } from '../utils/adminShortcuts';
 import { getSavedAddressPoint, saveAddressPoint } from '../utils/orderAddressPoints';
 import { ContentCopy, Edit, Search } from '@mui/icons-material';
 import { collection, getDocs, query, orderBy, limit, doc, getDoc, where, onSnapshot, startAfter, QueryDocumentSnapshot, DocumentData, QueryConstraint } from 'firebase/firestore';
@@ -120,6 +122,7 @@ function estimatePickupEta(
 }
 
 const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
+  const shortcutBindings = useShortcutBindings();
   const crm = useCrm();
   const location = useLocation();
   const navigate = useNavigate();
@@ -175,6 +178,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
   const [problemDeliveries, setProblemDeliveries] = useState<Delivery[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+  useOrderCreationShortcut('/deliveries', setCreateOpen);
   const [editOpen, setEditOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Delivery | null>(null);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
@@ -801,7 +805,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h5" sx={{ fontWeight: 700 }}>Доставки</Typography>
         <Stack direction="row" spacing={1}>
-          <Button variant="contained" onClick={() => setCreateOpen(true)}>Создать заказ</Button>
+          <Button variant="contained" title={shortcutBindings.newDelivery ? `Создать заказ (${formatShortcut(shortcutBindings.newDelivery)})` : 'Создать заказ'} onClick={() => setCreateOpen(true)}>Создать заказ</Button>
         </Stack>
       </Box>
 

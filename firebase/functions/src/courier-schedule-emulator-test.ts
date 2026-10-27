@@ -37,6 +37,7 @@ async function main() {
   }
   const initial = await service.getWeek({weekStart: draft.weekStart}, adminContext);
   assert.strictEqual(initial.revision, 0);
+  assert.strictEqual(initial.copiedFromWeek, null);
   assert.deepStrictEqual(initial.couriers.map(row => row.courierId).sort(), ["a", "b"]);
   assert.ok(!JSON.stringify(initial).includes("private-phone") && !JSON.stringify(initial).includes("secret"));
   for (const rows of [[{courierId: "blocked", days}], [{courierId: "pending", days}], [{courierId: "missing", days}],
@@ -49,6 +50,20 @@ async function main() {
   assert.ok(!JSON.stringify(published).includes("forged") && !JSON.stringify(published).includes("secret"));
   assert.strictEqual((await db.doc("users/a").get()).get("isOnShift"), false, "A schedule must not open a real work session");
   assert.strictEqual((await db.collection("users/a/shiftSessions").get()).size, 0);
+  const inherited = await service.getWeek({weekStart: "2026-11-02"}, adminContext);
+  assert.strictEqual(inherited.copiedFromWeek, draft.weekStart);
+  assert.strictEqual(inherited.revision, 0);
+  assert.deepStrictEqual(inherited.rows, published.rows, "A missing week inherits all days, hours and couriers");
+  assert.strictEqual((await db.doc("courierSchedules/2026-11-02").get()).exists, false, "Reading a draft must not publish assignments");
+  assert.strictEqual((await service.getWeek({weekStart: "2026-10-19"}, adminContext)).copiedFromWeek, null, "Never copy a future week into the past");
+  assert.strictEqual((await service.getWeek({weekStart: "2027-01-04"}, adminContext)).copiedFromWeek, draft.weekStart, "Skipped weeks and year boundaries use the last published earlier week");
+  await db.doc("users/b").update({isBlocked: true});
+  await db.doc("users/a").update({name: "Новое имя"});
+  const filtered = await service.getWeek({weekStart: "2026-11-02"}, adminContext);
+  assert.deepStrictEqual(filtered.rows.map(row => row.courierId), ["a"], "Blocked couriers must not be inherited");
+  assert.strictEqual(filtered.rows[0].name, "Новое имя a", "Copied names come from the current directory");
+  await db.doc("users/b").update({isBlocked: false});
+  await db.doc("users/a").update({name: "Одно имя"});
   const competing = await Promise.allSettled([
     service.saveWeek({...draft, revision: 1}, adminContext), service.saveWeek({...draft, revision: 1}, context("scheduler")),
   ]);
@@ -58,6 +73,10 @@ async function main() {
   await service.saveWeek({weekStart: "2026-10-19", revision: 0, rows: [{courierId: "a", days: nightDays}]}, adminContext)
     .then(() => assert.fail("Sunday night must not overlap the existing Monday shift"), () => {});
   await service.saveWeek({weekStart: "2026-11-02", revision: 0, rows: [{courierId: "a", days: [cell, null, null, null, null, null, null]}]}, adminContext);
+  const existing = await service.getWeek({weekStart: "2026-11-02"}, adminContext);
+  assert.strictEqual(existing.copiedFromWeek, null, "Existing weeks always keep their own edits");
+  assert.strictEqual(existing.rows.length, 1);
+  assert.strictEqual(existing.rows[0].days[1], null);
   await assert.rejects(service.saveWeek({...draft, revision: 2, rows: [{courierId: "a", days: nightDays}]}, adminContext));
 
   const token = (uid: string) => [Buffer.from(JSON.stringify({alg: "none", typ: "JWT"})).toString("base64url"),
@@ -79,7 +98,12 @@ async function main() {
   }
   await service.saveWeek({...draft, revision: 2, rows: []}, adminContext);
   assert.deepStrictEqual((await service.getWeek({weekStart: draft.weekStart}, adminContext)).rows, [], "Cancellation clears published shifts");
-  console.log("Schedule emulator checks passed: authenticated grants, projected directory, validation, atomic revision conflicts, night/week boundaries, cancellation and actual private rules.");
+  assert.strictEqual((await service.getWeek({weekStart: draft.weekStart}, adminContext)).copiedFromWeek, null, "An explicitly empty week is never refilled");
+  await service.saveWeek({weekStart: "2026-11-09", revision: 0, rows: []}, adminContext);
+  const afterEmpty = await service.getWeek({weekStart: "2026-11-16"}, adminContext);
+  assert.strictEqual(afterEmpty.copiedFromWeek, "2026-11-09");
+  assert.deepStrictEqual(afterEmpty.rows, [], "An empty previous publication stops old assignments from reappearing");
+  console.log("Schedule emulator checks passed: automatic draft carry-over, eligibility, skipped weeks, preserved edits/cancellations, authenticated grants, revision conflicts, night boundaries and private rules.");
   await admin.app().delete();
 }
 main().catch(error => {console.error(error); process.exitCode = 1;});

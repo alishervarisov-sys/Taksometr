@@ -7,12 +7,12 @@ const ts = require('typescript');
 const React = require('react');
 const {create, act} = require('react-test-renderer');
 const widgets = new Proxy({}, {get: (_, name) => name});
-let authListener, snapshotListener, rejectSave = false, pendingLoad, calls = [];
+let authListener, snapshotListener, rejectSave = false, pendingLoad, copiedFromWeek = null, confirmCount = 0, calls = [];
 const couriers = [{courierId: 'a', name: 'Одинаковое имя', city: 'Душанбе'}, {courierId: 'b', name: 'Одинаковое имя', city: 'Худжанд'}];
 let published = {revision: 0, rows: []};
 const moduleObject = {exports: {}};
 const context = vm.createContext({module: moduleObject, exports: moduleObject.exports,
-  window: {confirm: () => true},
+  window: {confirm: () => {confirmCount++; return true;}},
   require: id => {
     if (id === '@mui/material') return widgets;
     if (id === '../firebase') return {auth: {}, db: {}, functions: {}};
@@ -22,10 +22,10 @@ const context = vm.createContext({module: moduleObject, exports: moduleObject.ex
     }};
     if (id === 'firebase/functions') return {httpsCallable: (_, name) => async payload => {
       calls.push({name, payload});
-      if (name === 'getAdminCourierSchedule') return pendingLoad || {data: {...published, weekStart: payload.weekStart, couriers}};
+      if (name === 'getAdminCourierSchedule') return pendingLoad || {data: {...published, weekStart: payload.weekStart, couriers, copiedFromWeek}};
       assert.equal(name, 'saveAdminCourierSchedule');
       if (rejectSave || payload.revision !== published.revision) throw Error('График изменил другой администратор');
-      published = {...payload, revision: payload.revision + 1}; return {data: published};
+      copiedFromWeek = null; published = {...payload, revision: payload.revision + 1}; return {data: published};
     }};
     return require(id);
   },
@@ -76,6 +76,27 @@ async function main() {
   assert.equal(failed.rows[0].days[0], null);
   assert.equal(failed.rows[1].days[0].startMinute, 540, 'Editing one duplicate name does not edit another');
 
+  // A new week's inherited draft is editable and can be published without reassigning everyone.
+  const copiedDays = Array.from({length: 7}, (_, index) => index < 5 ? {startMinute: 540, endMinute: 1200} : null);
+  published = {revision: 0, rows: couriers.map(row => ({...row, days: copiedDays}))};
+  copiedFromWeek = '2026-10-26';
+  const savesBeforeCopy = calls.filter(call => call.name === 'saveAdminCourierSchedule').length;
+  await act(async () => button('Следующая').props.onClick());
+  assert.ok(root().findAllByType('Alert').some(node => text(node).includes('График перенесён с недели 26.10.2026')));
+  assert.equal(button('Опубликовать график').props.disabled, false, 'Copied drafts can be published immediately');
+  assert.equal(root().findAllByType('Button').filter(node => text(node) === '09:00–20:00').length, 10);
+  assert.equal(calls.filter(call => call.name === 'saveAdminCourierSchedule').length, savesBeforeCopy, 'Opening a missing week never silently publishes');
+  confirmCount = 0;
+  await act(async () => button('Неделя →').props.onClick());
+  assert.equal(confirmCount, 0, 'Browsing inherited drafts without edits does not ask to discard changes');
+  assert.equal(button('Опубликовать график').props.disabled, false);
+  await act(async () => button('Опубликовать график').props.onClick());
+  const savedCopy = calls.filter(call => call.name === 'saveAdminCourierSchedule').at(-1).payload;
+  assert.equal(savedCopy.revision, 0, 'The new week starts with its own revision');
+  assert.equal(JSON.stringify(savedCopy.rows.map(row => row.days)), JSON.stringify([copiedDays, copiedDays]));
+  assert.equal(button('Опубликовать график').props.disabled, true);
+  assert.ok(!root().findAllByType('Alert').some(node => text(node).includes('График перенесён')));
+
   // Ignore an old week's response after logout.
   let resolveLoad;
   pendingLoad = new Promise(resolve => {resolveLoad = resolve;});
@@ -85,6 +106,6 @@ async function main() {
   assert.equal(root().findAllByType('Table').length, 0);
   assert.ok(button('Войти через Google'));
   renderer.unmount();
-  console.log('Schedule UI checks passed: weekly bulk edits, off days, identical names, save failures/conflicts and logout during load.');
+  console.log('Schedule UI checks passed: automatic carry-over drafts, publication without edits, bulk edits, off days, identical names, conflicts and logout during load.');
 }
 main().catch(error => {console.error(error); process.exitCode = 1;});

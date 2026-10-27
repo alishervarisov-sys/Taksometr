@@ -12,6 +12,8 @@ import {
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { db, functions } from '../firebase';
+import { useOrderCreationShortcut, useShortcutBindings } from '../components/AdminShortcuts';
+import { formatShortcut } from '../utils/adminShortcuts';
 import { ClientMarks, OrderAnnotationEditor, markStyle, phoneKey, useCrm } from '../components/Crm';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -58,10 +60,12 @@ const YELLOW_DARK = '#FFB300';
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const Taxi: React.FC<TaxiProps> = ({ adminId }) => {
+  const shortcutBindings = useShortcutBindings();
   const crm = useCrm();
   const [orders, setOrders]                   = useState<TaxiOrder[]>([]);
   const [activeTab, setActiveTab]             = useState<TabValue>('waiting');
   const [createOpen, setCreateOpen]           = useState(false);
+  useOrderCreationShortcut('/taxi', setCreateOpen);
   const [creating, setCreating]               = useState(false);
   const [createError, setCreateError]         = useState('');
   const [phoneSearching, setPhoneSearching]   = useState(false);
@@ -230,6 +234,7 @@ const Taxi: React.FC<TaxiProps> = ({ adminId }) => {
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => setCreateOpen(true)}
+          title={shortcutBindings.newTaxi ? `Создать заказ такси (${formatShortcut(shortcutBindings.newTaxi)})` : 'Создать заказ такси'}
           sx={{ backgroundColor: YELLOW, color: '#000', fontWeight: 700, '&:hover': { backgroundColor: YELLOW_DARK } }}
         >
           Создать заказ

@@ -62,8 +62,22 @@ export function createCourierScheduleService(db: admin.firestore.Firestore) {
       db.collection("courierSchedules").doc(weekStart).get(),
       db.collection("users").where("role", "==", "COURIER").select("role", "isBlocked", "selfRegistered", "onboardingStatus", "name", "surname", "city").get(),
     ]);
-    return {weekStart, revision: week.get("revision") || 0, rows: week.get("rows") || [],
-      couriers: users.docs.filter(eligible).map(directoryRow).sort((a, b) => a.name.localeCompare(b.name, "ru"))};
+    const couriers = users.docs.filter(eligible).map(directoryRow).sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    // Missing weeks open as drafts from the most recent earlier published week.
+    // Reads never publish assignments or overwrite an existing (even empty) week.
+    let source = week;
+    if (!week.exists) {
+      const earlier = await db.collection("courierSchedules")
+        .where("weekStart", "<", weekStart)
+        .orderBy("weekStart", "desc").limit(1).get();
+      source = earlier.docs[0] || week;
+    }
+    const copiedFromWeek = !week.exists && source.exists ? source.id : null;
+    const sourceRows: ScheduleRow[] = source.get("rows") || [];
+    const directory = new Map(couriers.map(row => [row.courierId, row]));
+    const rows = copiedFromWeek ? sourceRows.filter(row => directory.has(row.courierId))
+      .map(row => ({...directory.get(row.courierId)!, days: row.days})) : sourceRows;
+    return {weekStart, revision: week.get("revision") || 0, rows, couriers, copiedFromWeek};
   }
   async function saveWeek(data: any, context: functions.https.CallableContext) {
     const uid = await requireAdmin(context);

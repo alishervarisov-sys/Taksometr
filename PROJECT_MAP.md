@@ -197,6 +197,19 @@ Entry chain:
 src/main.tsx → src/App.tsx → components/Layout.tsx → pages/*.tsx
 ```
 
+`components/AdminShortcuts.tsx` provides authenticated web/embedded-Windows
+shortcuts and a toolbar settings dialog. Defaults: F2 delivery creation,
+Shift+F2 taxi creation, Alt+1..5 deliveries/taxi/map/couriers/chats, F1 settings.
+`utils/adminShortcuts.ts` validates physical-key bindings (layout-independent),
+duplicates and reserved browser/Windows commands. Users can record, disable,
+cancel or reset bindings; explicit Save persists per-admin localStorage v1 in
+the current browser/WebView profile, with cross-tab synchronization. Inputs and
+visible dialogs/menus block shortcuts. One-shot router state opens existing forms
+through `useOrderCreationShortcut`, including kept-alive pages. The Windows
+`FullAdminWindow` receives current bindings through `ZAKI_SHORTCUTS`, forwards
+matching native-toolbar keys to the DOM handler and clears them on navigation/
+logout. WebView focus uses DOM keys directly. Windows 1.3.4 embeds this panel.
+
 Authentication state is currently stored in browser `localStorage` by
 `App.tsx`. Firestore and callable Function access is mostly implemented directly
 inside each page, so for a page-specific task begin with that single page.
@@ -575,8 +588,22 @@ Hosting version `68406732d7791bed`. All 14 existing download hashes and live
 Hosting configuration were retained; all download URLs returned HTTP 200.
 Deployment and verification reports: `.release/courier-schedule-1.10.19/`.
 Android Play AAB 1.10.19 (versionCode 41) is prepared separately; the user will
-upload/publish it. Its embedded admin assets match the published web build.
+upload/publish it. Its embedded admin assets use the web build published 2026-10-26.
 No minimum-version setting, courier schedules or grants were changed in production.
+Automatic carry-over: opening an unpublished week in the admin returns a draft
+from the last published earlier week (`copiedFromWeek`), preserving daily hours
+and off days. Only currently eligible couriers are inherited, with current names.
+Existing weeks, including explicitly empty publications, never get overwritten.
+Reading a draft does not write assignments; the admin edits or immediately
+publishes it with the existing save action. The existing `weekStart` field's
+single-field index selects the previous publication; no new rules/indexes or
+Android contract changes are needed.
+Published 2026-10-27: `getAdminCourierSchedule` revision 2 (ACTIVE, anonymous
+requests return 401), admin bundle `index-DwIoNJYT.js`, Hosting version
+`2b508c13a1c59e54`. Carry-over emulator/UI tests and staged build passed.
+Existing rules and courier schedules were not changed by deployment. Release
+reports: `.release/courier-schedule-carryover-2026-10-27/`. The prepared Play
+AAB remains unchanged; courier apps receive the same published-week contract.
 `presentation/components/DispatcherContactButton.kt` adds the +992930309100
 dialer and persistent request drafts to active/fixed-price/history deliveries.
 Deployment requires the new Functions, rules and indexes before distributing
@@ -634,6 +661,19 @@ Windows source is `windows/ZaKi.Dispatcher/`:
 - `ZaKi.Dispatcher.csproj`: .NET 9 WPF packaging
 - `installer/ZaKi-Admin-Windows.iss`: Windows installer definition
 - `build-installer.ps1`: publishes the app and produces the installer
+
+Published 2026-10-27: configurable shortcuts in the web panel and Windows **1.3.4**.
+Bundle `index-CHezRrby.js`, Hosting version `2732c0ff25c564be`. The settings
+button records per-admin local shortcuts, detects conflicts, and supports disable,
+cancel and reset. The installer is available at
+`https://zakitaksometr.web.app/downloads/ZaKi-Admin-Windows-Setup-1.3.4.exe`;
+SHA-256 `cf652e1722cac42ec8ee0724c76850ff4d518a5e27025fde92984c6b0e5e72a3`.
+Web/Windows builds, shortcut UI tests, browser save/reload/use, native notification
+regressions, package extraction/SQLite and embedded-vs-web hashes passed. Published
+HTML, JS and installer matched local SHA-256; the deliveries route returned 200.
+All 14 prior downloads, 26 unchanged Hosting files and the Hosting configuration
+were preserved. No Functions/rules deployment. Reports:
+`.release/shortcuts-2026-10-27/`; installer staging: `windows/release/webadmin-1.3.4/`.
 
 Version 1.3.3 keeps running in the tray when its main window is closed. Tray
 actions open the panel/requests, test Windows notifications, or exit fully.
@@ -713,6 +753,10 @@ npm run build
 ```
 
 TypeScript plus Vite build is the main local web compilation check.
+`npm run test:shortcuts` checks cached-page creation/history, keyboard layouts,
+input/modal protection, recording/conflicts, save/reload/failure, disable/reset/
+cancel, per-account isolation, cross-tab updates, corrupt storage, desktop binding
+sync and listener cleanup.
 `npm run test:crm` runs actual React editors with Firebase/visual widgets mocked:
 conflicting edits preserve drafts, revisions advance, addresses persist, and
 in-flight refreshes cannot erase newly saved notes/colors.

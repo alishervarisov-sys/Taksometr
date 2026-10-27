@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider, createTheme, CssBaseline } from '@mui/material';
 import Layout from './components/Layout';
+import { AdminShortcutsProvider } from './components/AdminShortcuts';
 import Dashboard from './pages/Dashboard';
 import Couriers from './pages/Couriers';
 import CourierSchedule from './pages/CourierSchedule';
@@ -131,6 +132,7 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
   return (
     <BalanceRequestsProvider key={adminId} adminId={adminId}>
     <CrmProvider key={adminId} adminId={adminId}>
+    <AdminShortcutsProvider key={adminId} adminId={adminId}>
     <Layout onLogout={onLogout} isSuperAdmin={isSuperAdmin}>
       {Array.from(pagesToRender).map(path => {
         const page = allowedPages.find(item => item.path === path);
@@ -142,6 +144,7 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
         );
       })}
     </Layout>
+    </AdminShortcutsProvider>
     </CrmProvider>
     </BalanceRequestsProvider>
   );

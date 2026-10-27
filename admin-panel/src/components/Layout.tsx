@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AdminBalanceAlerts } from './BalanceRequests';
 import { useCrm } from './Crm';
+import AdminShortcuts from './AdminShortcuts';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, List, ListItem,
   ListItemButton, ListItemIcon, ListItemText, IconButton, Divider, Badge, Button
@@ -143,6 +144,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
             {menuItems.find(i => i.path === location.pathname)?.text || 'ZaKi Admin'}
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
+          <AdminShortcuts />
           <Button onClick={() => navigate('/dispatcher-requests')} sx={{mr: 2}}><Badge badgeContent={crm.requests.length} color="error">Обращения</Badge></Button>
           <AdminBalanceAlerts />
         </Toolbar>
