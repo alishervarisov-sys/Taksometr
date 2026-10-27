@@ -279,10 +279,14 @@ fun HomeScreen(
     LaunchedEffect(
         state.user?.id,
         state.user?.isOnShift,
+        state.isBlocked,
         locationPermissions.allPermissionsGranted,
         isGpsEnabled
     ) {
-        val onShift = state.user?.isOnShift == true && state.user?.id != null
+        // Activity resume may already have restored the saved shift. An unresolved
+        // profile is not an off-shift decision: wait rather than stop and restart it.
+        if (state.user == null && !state.isBlocked) return@LaunchedEffect
+        val onShift = state.user?.isOnShift == true && !state.isBlocked
         if (onShift && locationPermissions.allPermissionsGranted && isGpsEnabled) {
             com.zaki.taksometr.service.ShiftTrackingService.start(context)
         } else {

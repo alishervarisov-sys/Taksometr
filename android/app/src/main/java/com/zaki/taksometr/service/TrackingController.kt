@@ -111,7 +111,7 @@ object TrackingController {
         onMain {
             val appContext = context.applicationContext
             val decision = decision(appContext, kind, source)
-            if (decision != TrackingStartDecision.START) {
+            if (!decision.canStart) {
                 if (decision == TrackingStartDecision.NOT_NEEDED) clearPending(appContext, kind)
                 else defer(appContext, kind, source, decision.name)
                 return@onMain
@@ -121,9 +121,15 @@ object TrackingController {
                 TrackingKind.SHIFT -> ShiftTrackingService::class.java
             }
             val intent = Intent(appContext, serviceClass).setAction(action).putExtra(EXTRA_SOURCE, source.name)
-            diagnostics(appContext, kind, source, "dispatch")
+            diagnostics(appContext, kind, source, "dispatch_${decision.name.lowercase()}")
             try {
-                ContextCompat.startForegroundService(appContext, intent)
+                if (decision == TrackingStartDecision.START_VISIBLE) {
+                    // Still promoted immediately in onStartCommand. A visible Activity
+                    // allows this launch without a watchdog that can outlive a stop/restart.
+                    appContext.startService(intent)
+                } else {
+                    ContextCompat.startForegroundService(appContext, intent)
+                }
             } catch (e: SecurityException) {
                 defer(appContext, kind, source, "dispatch_denied", e)
             } catch (e: IllegalStateException) {
@@ -139,7 +145,7 @@ object TrackingController {
     /** Called inside onStartCommand: dispatch catching alone cannot catch promotion failures. */
     fun promote(service: Service, kind: TrackingKind, source: TrackingStartSource, id: Int, notification: Notification): Boolean {
         val decision = decision(service, kind, source)
-        if (decision != TrackingStartDecision.START) {
+        if (!decision.canStart) {
             if (decision == TrackingStartDecision.NOT_NEEDED) clearPending(service, kind)
             else defer(service, kind, source, decision.name)
             return false
@@ -148,6 +154,7 @@ object TrackingController {
         return try {
             ServiceCompat.startForeground(service, id, notification,
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
+            diagnostics(service, kind, source, "promoted")
             true
         } catch (e: SecurityException) {
             defer(service, kind, source, "promotion_denied", e)

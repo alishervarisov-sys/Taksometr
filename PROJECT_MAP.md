@@ -165,7 +165,14 @@ before relying on the older delivery-chain documentation.
 - Tracking startup/recovery: `service/TrackingController.kt`, `TrackingStartPolicy.kt`;
   checks visible Activity/background access, handles Android foreground-service
   refusals, and resumes deferred starts on Activity resume. Push refreshes only
-  an existing delivery tracker. `presentation/components/TrackingRecoveryNotice.kt`
+  an existing delivery tracker. Visible launches use `startService` followed by
+  immediate foreground promotion; background boot recovery uses
+  `startForegroundService`. Home waits for a resolved profile before stopping a
+  restored shift. Crashlytics distinguishes dispatch from successful promotion.
+  Device startup/resume and live-location checks passed on HONOR LNA-LX2 / API 36
+  in an isolated debug package on 2026-10-27; scope and remaining scenarios are in
+  `android/TRACKING_RECOVERY_CHECKLIST.md`.
+  `presentation/components/TrackingRecoveryNotice.kt`
   explains optional background location access for reboot recovery.
 - Home-screen widget: `widget/TaksometrWidgetProvider.kt`
 - Accepted courier orders: `presentation/home/AcceptedOrderCard.kt`; Home shows
@@ -961,7 +968,18 @@ Build, 32 JVM tests, release lint and signature/ZIP checks passed; details and h
 in `android/play/verification.md`. Console upload remains blocked as recorded in
 `android/play/console-status.md`; this is a prepared bundle, not a published release.
 
-Latest prepared Play bundle: **1.10.19 / code 41**, 2026-10-26,
+Latest prepared Play bundle: **1.10.20 / code 42**, 2026-10-27,
+`.release/google-play-1.10.20/ZaKi-Courier-1.10.20-play.aab` (12,114,446 bytes),
+signed with the existing Play upload key. All 39 release JVM tests, lintRelease,
+bundleRelease, signature, bundletool and ZIP/16 KiB configuration checks passed.
+It includes the GPS startup crash fix, checked on HONOR / API 36 in a separate
+debug package; the signed AAB has not been installed through Play. R8 mapping,
+Russian release notes and verification evidence are included. Upload belongs to
+the user; no Play upload or minimum-version change was made. SHA-256:
+`a4259415f7a862235e0a0a6e9c1ed3398002497a47230992bcda3ff117be9249`.
+Details: `android/play/verification.md`.
+
+Previous prepared Play bundle: **1.10.19 / code 41**, 2026-10-26,
 `.release/google-play-1.10.19/ZaKi-Courier-1.10.19-play.aab` (12,114,044 bytes).
 Existing upload certificate reused. All 36 release JVM tests, lintRelease,
 bundleRelease, jarsigner verification, bundletool validation and ZIP/16 KiB

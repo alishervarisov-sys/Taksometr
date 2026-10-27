@@ -1,4 +1,33 @@
-# Проверка подготовки Google Play — 17.10.2026
+# Проверка сборок Google Play
+
+## Обновление Google Play 1.10.20 — 27.10.2026
+
+- Package: `com.zaki.taksometr`, versionName `1.10.20`, versionCode `42`,
+  minSdk `26`, targetSdk `36`, debuggable `false`.
+- Подписанный AAB: `.release/google-play-1.10.20/ZaKi-Courier-1.10.20-play.aab`,
+  12 114 446 байт. SHA-256:
+  `a4259415f7a862235e0a0a6e9c1ed3398002497a47230992bcda3ff117be9249`.
+- Повторно использован прежний Play upload certificate SHA-256
+  `67d6dbece76508d021d95daba66972b3de2757c2ee1ffaf998a66db4a0430329`.
+- `testReleaseUnitTest lintRelease bundleRelease -PpreparePlayRelease
+  -Pkotlin.incremental=false`: BUILD SUCCESSFUL in 5m 58s; 39 тестов,
+  0 ошибок/падений; lint — 0 ошибок, 127 предупреждений.
+- Подпись jarsigner и bundletool 1.18.2 validate успешны. ZIP целый,
+  конфигурация PAGE_ALIGNMENT_16K, native `.so` отсутствуют. Это не runtime-тест
+  на устройстве с 16 KB страницами.
+- Итоговый AAB содержит новую политику запуска GPS, прежние legal URL и график
+  смен. Встроенная админка побайтно совпадает с AAB 1.10.19. Проверены основной
+  package и отсутствие отключения Crashlytics/Analytics из тестовой копии.
+- R8 mapping включён в AAB и также сохранён рядом как `mapping.txt`; там же
+  находятся `release-notes-ru.txt`, SHA256SUMS, manifest, конфигурация, журналы
+  проверок и `final-artifact.json`.
+- Исправление проверено на HONOR LNA-LX2 / Android 16 (API 36) в отдельной
+  debug-копии: три холодных запуска, пять возвратов, работа в фоне и обновления
+  геолокации на сервере. Подробности и пределы — `../TRACKING_RECOVERY_CHECKLIST.md`.
+  Итоговый подписанный release AAB через Google Play ещё не устанавливался.
+- В Play Console пакет не загружался; загрузку выполняет владелец. Production
+  minVersionCode и серверные настройки не менялись. Загрузка mapping в
+  Crashlytics отключена только для подготовки сборки.
 
 ## Обновление Google Play 1.10.19 — 26.10.2026
 
