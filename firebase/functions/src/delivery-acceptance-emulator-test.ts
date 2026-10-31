@@ -114,6 +114,98 @@ async function main(): Promise<void> {
   }
   console.log("PASS: delivery vs chain, and courier vs admin chain creation");
 
+  // Returning an order broadcasts a fresh new-order push to the entire public
+  // pool, including its former owner. FCM is mocked; no real pushes are sent.
+  const formerOwner = await courier(), recipient = await courier(), legacyShift = await courier();
+  const offShift = await courier(), blocked = await courier();
+  for (const id of [formerOwner, recipient, legacyShift, offShift, blocked]) {
+    await db.doc(`users/${id}`).update({fcmToken: `fake-${id}`});
+  }
+  await db.doc(`users/${legacyShift}`).update({isOnShift: admin.firestore.FieldValue.delete()});
+  await db.doc(`users/${offShift}`).update({isOnShift: false});
+  await db.doc(`users/${blocked}`).update({isBlocked: true});
+  await db.doc("users/admin").update({fcmToken: "fake-admin", isBlocked: false, isOnShift: true});
+  const messaging = admin.messaging();
+  const originalSend = messaging.send;
+  const pushes: admin.messaging.Message[] = [];
+  messaging.send = async message => { pushes.push(message); return "fake-message"; };
+  const release = (deliveryId: string) => invoke(api.adminReleaseOrderToMarketplace, {adminId: "admin", deliveryId});
+  try {
+    const releasedId = await order([formerOwner], formerOwner);
+    const createdAt = Date.now() - 60000;
+    await db.doc(`deliveries/${releasedId}`).update({createdAt, assignedByAdmin: true,
+      acceptedAt: createdAt, acceptanceDurationMs: 100, startTime: createdAt,
+      pickup: {address: "Склад", latitude: 38.56, longitude: 68.77},
+      destination: {address: "Магазин", latitude: 38.57, longitude: 68.78}});
+    const result = await release(releasedId);
+    const released = (await db.doc(`deliveries/${releasedId}`).get()).data()!;
+    assert.strictEqual(released.status, "PENDING");
+    assert.strictEqual(released.adminOrderStage, "NEW");
+    assert.strictEqual(released.courierId, "");
+    assert.strictEqual(released.acceptedAt, null);
+    assert.strictEqual(released.acceptanceDurationMs, null);
+    assert.strictEqual(released.startTime, null);
+    assert.strictEqual(released.assignedByAdmin, false);
+    assert.strictEqual(released.createdAt, createdAt, "Keep original order history");
+    assert.strictEqual(released.dispatchState, "OPEN_POOL");
+    assert.strictEqual(result.availableCouriers, released.availableCourierIds.length);
+    for (const id of [formerOwner, recipient, legacyShift]) assert.ok(released.availableCourierIds.includes(id));
+    for (const id of [offShift, blocked, "admin"]) assert.ok(!released.availableCourierIds.includes(id));
+    const newOrderPushes = pushes.filter(message => message.data?.type === "ADMIN_MARKETPLACE_ORDER");
+    assert.deepStrictEqual(newOrderPushes.map(message => (message as admin.messaging.TokenMessage).token).sort(),
+      [formerOwner, recipient, legacyShift].map(id => `fake-${id}`).sort());
+    for (const message of newOrderPushes) {
+      assert.strictEqual(message.data?.deliveryId, releasedId);
+      assert.strictEqual(message.notification?.title, "Новый заказ");
+      assert.strictEqual(message.notification?.body, "Заказ: Склад → Магазин");
+      assert.strictEqual(message.android?.priority, "high");
+      assert.strictEqual(message.android?.notification?.channelId, "zaki_new_orders");
+      assert.strictEqual(message.android?.notification?.sound, "notice8");
+    }
+    assert.ok(pushes.some(message => message.data?.type === "ORDER_RELEASED" &&
+      (message as admin.messaging.TokenMessage).token === `fake-${formerOwner}`));
+    const archived = await db.collection("courierNotifications").where("courierId", "==", formerOwner).get();
+    assert.ok(archived.docs.some(doc => doc.get("type") === "ADMIN_MARKETPLACE_ORDER" &&
+      doc.get("payload.deliveryId") === releasedId));
+    await accept(releasedId, recipient);
+    assert.strictEqual((await db.doc(`deliveries/${releasedId}`).get()).get("courierId"), recipient);
+
+    // A released personal offer must not reserve capacity, reject another
+    // courier, or be reassigned by its previously queued expiry task.
+    const offeredId = await order([formerOwner]);
+    const expiresAt = Date.now() - 1;
+    await db.doc(`deliveries/${offeredId}`).update({dispatchState: "OFFERED",
+      offerCourierId: formerOwner, offerId: "old-offer", offerExpiresAt: expiresAt});
+    const lockRef = db.doc(`courierWorkLocks/${formerOwner}`);
+    await lockRef.set({dispatchOfferDeliveryId: offeredId, dispatchOfferId: "old-offer",
+      dispatchOfferExpiresAt: expiresAt, dispatchOfferCapacity: 2});
+    await release(offeredId);
+    assert.strictEqual((await lockRef.get()).get("dispatchOfferDeliveryId"), null);
+    const {expireOfferTask} = await import("./dispatch/offer-expiry-service");
+    await expireOfferTask(db, {deliveryId: offeredId, courierId: formerOwner, offerId: "old-offer", expiresAt},
+      async () => { throw new Error("Old offer must not notify/reassign"); });
+    assert.strictEqual((await db.doc(`deliveries/${offeredId}`).get()).get("dispatchState"), "OPEN_POOL");
+    await accept(offeredId, recipient);
+    assert.strictEqual((await db.doc(`deliveries/${offeredId}`).get()).get("courierId"), recipient);
+
+    await db.doc(`deliveries/${offeredId}`).update({offerCourierId: formerOwner, offerId: "old-offer"});
+    await lockRef.set({dispatchOfferDeliveryId: "different-order", dispatchOfferId: "new-offer"});
+    await release(offeredId);
+    assert.strictEqual((await lockRef.get()).get("dispatchOfferId"), "new-offer");
+
+    for (const status of ["COMPLETED", "CANCELLED"]) {
+      const terminal = await order([formerOwner], formerOwner);
+      await db.doc(`deliveries/${terminal}`).update({status});
+      const beforePushes = pushes.length;
+      await assert.rejects(release(terminal), (error: any) => error.code === "failed-precondition");
+      assert.strictEqual((await db.doc(`deliveries/${terminal}`).get()).get("status"), status);
+      assert.strictEqual(pushes.length, beforePushes);
+    }
+    console.log("PASS: release broadcasts to all eligible couriers, clears offers and preserves terminal orders");
+  } finally {
+    messaging.send = originalSend;
+  }
+
   // Exercise actual deployed-format rules through unauthenticated REST, not Admin SDK.
   const rest = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${projectId}/databases/(default)/documents/`;
   const guest = async (path: string, fields?: Record<string, unknown>, method = fields ? "PATCH" : "GET") => {

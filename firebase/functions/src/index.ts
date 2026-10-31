@@ -2319,19 +2319,6 @@ export const adminReleaseOrderToMarketplace = functions.https.onCall(async (data
   }
 
   const deliveryRef = db.collection("deliveries").doc(deliveryId);
-  const deliveryDoc = await deliveryRef.get();
-  if (!deliveryDoc.exists) {
-    throw new functions.https.HttpsError("not-found", "Delivery not found");
-  }
-  const deliveryData = deliveryDoc.data()!;
-  if (deliveryData.status === "COMPLETED" || deliveryData.status === "CANCELLED") {
-    throw new functions.https.HttpsError(
-      "failed-precondition",
-      "Завершённый или отменённый заказ нельзя вернуть в свободные"
-    );
-  }
-
-  const previousCourierId = deliveryData.courierId || "";
 
   // Rebuild the pool of eligible (non-blocked, on-shift) couriers.
   const courierDocs = await db.collection("users")
@@ -2344,21 +2331,55 @@ export const adminReleaseOrderToMarketplace = functions.https.onCall(async (data
     availableCourierIds.push(courierDoc.id);
   }
 
-  await deliveryRef.update({
-    courierId: "",
-    courierName: "",
-    courierPhone: "",
-    status: "PENDING",
-    orderKind: "MARKETPLACE",
-    adminOrderStage: "NEW",
-    acceptedAt: null,
-    startTime: null,
-    availableCourierIds,
-    releasedByAdmin: true,
-    releasedByAdminId: adminId,
-    releasedAt: Date.now(),
+  const deliveryData = await db.runTransaction(async transaction => {
+    const deliveryDoc = await transaction.get(deliveryRef);
+    if (!deliveryDoc.exists) {
+      throw new functions.https.HttpsError("not-found", "Delivery not found");
+    }
+    const previous = deliveryDoc.data()!;
+    if (previous.status !== "PENDING" && previous.status !== "IN_PROGRESS") {
+      throw new functions.https.HttpsError(
+        "failed-precondition",
+        "Завершённый или отменённый заказ нельзя вернуть в свободные"
+      );
+    }
+
+    // Release only this offer's reservation, preserving any newer offer.
+    if (previous.offerCourierId && previous.offerId) {
+      const lockRef = db.collection("courierWorkLocks").doc(previous.offerCourierId);
+      const lock = await transaction.get(lockRef);
+      if (lock.get("dispatchOfferDeliveryId") === deliveryId && lock.get("dispatchOfferId") === previous.offerId) {
+        transaction.set(lockRef, {dispatchOfferDeliveryId: null, dispatchOfferId: null,
+          dispatchOfferExpiresAt: null, dispatchOfferCapacity: null}, {merge: true});
+      }
+    }
+
+    transaction.update(deliveryRef, {
+      courierId: "",
+      courierName: "",
+      courierPhone: "",
+      status: "PENDING",
+      orderKind: "MARKETPLACE",
+      adminOrderStage: "NEW",
+      acceptedAt: null,
+      acceptanceDurationMs: null,
+      startTime: null,
+      availableCourierIds,
+      assignedByAdmin: false,
+      // Explicitly keep this order in the public pool, even with Smart Dispatch
+      // enabled. Old personal offers/expiry tasks must not restrict acceptance.
+      dispatchState: "OPEN_POOL",
+      offerCourierId: null,
+      offerId: null,
+      offerExpiresAt: null,
+      releasedByAdmin: true,
+      releasedByAdminId: adminId,
+      releasedAt: Date.now(),
+    });
+    return previous;
   });
 
+  const previousCourierId = deliveryData.courierId || "";
   // The previously-assigned courier is now free again.
   if (previousCourierId) {
     await syncCourierStatus(previousCourierId, "adminReleaseOrderToMarketplace: order released back to marketplace");
@@ -2374,16 +2395,15 @@ export const adminReleaseOrderToMarketplace = functions.https.onCall(async (data
 
   // Re-notify all eligible couriers that a free order is available.
   for (const courierId of availableCourierIds) {
-    if (courierId === previousCourierId) continue;
     const courierDoc = await db.collection("users").doc(courierId).get();
     if (!courierDoc.exists) continue;
     await sendArchivedPushToCourier(courierId, courierDoc.data()!, {
       title: "Новый заказ",
-      body: deliveryData.pickup?.address
-        ? `Заказ: ${deliveryData.pickup.address}`
-        : "Доступен новый заказ",
+      body: deliveryData.destination
+        ? `Заказ: ${deliveryData.pickup?.address || "точка А"} → ${deliveryData.destination.address || "точка Б"}`
+        : `Заказ: ${deliveryData.pickup?.address || "точка А"}`,
       data: {type: "ADMIN_MARKETPLACE_ORDER", deliveryId},
-    });
+    }, {withSystemNotification: true, androidChannelId: "zaki_new_orders", androidSound: "notice8"});
   }
 
   return {success: true, deliveryId, availableCouriers: availableCourierIds.length};
