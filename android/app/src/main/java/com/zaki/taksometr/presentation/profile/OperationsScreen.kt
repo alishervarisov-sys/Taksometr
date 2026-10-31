@@ -1,5 +1,9 @@
 package com.zaki.taksometr.presentation.profile
 
+import com.zaki.taksometr.util.ct
+import com.zaki.taksometr.util.CourierStrings
+import com.zaki.taksometr.util.LocalLanguage
+
 import com.zaki.taksometr.presentation.theme.CourierSky
 import com.zaki.taksometr.presentation.theme.CourierInk
 import com.zaki.taksometr.presentation.theme.CourierBlueDark
@@ -46,7 +50,8 @@ data class CourierOperation(
     val description: String,
     val deliveryId: String,
     val balanceAfter: Double?,
-    val paymentStatus: String
+    val paymentStatus: String,
+    val counterpartyName: String = ""
 )
 
 data class OperationsState(
@@ -99,7 +104,8 @@ class OperationsViewModel @Inject constructor(
                         description = doc.getString("description").orEmpty(),
                         deliveryId = doc.getString("deliveryId").orEmpty(),
                         balanceAfter = (doc.get("balanceAfter") as? Number)?.toDouble(),
-                        paymentStatus = doc.getString("paymentStatus").orEmpty()
+                        paymentStatus = doc.getString("paymentStatus").orEmpty(),
+                        counterpartyName = doc.getString("counterpartyName").orEmpty()
                     )
                 }
                 cursor = page.documents.lastOrNull()
@@ -111,7 +117,7 @@ class OperationsViewModel @Inject constructor(
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     loading = false,
-                    error = e.localizedMessage ?: "Не удалось загрузить операции"
+                    error = "Не удалось загрузить операции"
                 )
             }
         }
@@ -131,15 +137,15 @@ fun OperationsScreen(
 
         topBar = {
             TopAppBar(
-                title = { Text("Комиссии и операции") },
+                title = { Text(ct("Комиссии и операции")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.Default.ArrowBack, contentDescription = ct("Назад"))
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Обновить")
+                        Icon(Icons.Default.Refresh, contentDescription = ct("Обновить"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -157,7 +163,7 @@ fun OperationsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Text("Комиссии за доставки, возвраты, пополнения и переводы",
+                Text(ct("Комиссии за доставки, возвраты, пополнения и переводы"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -185,15 +191,18 @@ fun OperationsScreen(
                             )
                         }
                         if (operation.deliveryId.isNotBlank()) {
-                            Text("Доставка №${operation.deliveryId.take(8)} · открыть заказ",
+                            Text(ct("Доставка №%s · открыть заказ", operation.deliveryId.take(8)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary)
                         }
                         if (operation.description.isNotBlank()) {
-                            Text(operation.description, style = MaterialTheme.typography.bodySmall)
+                            val description = if (operation.type == "COURIER_TRANSFER" && operation.counterpartyName.isNotBlank()) {
+                                ct(if (operation.amount < 0) "Перевод: %s" else "Получено: %s", operation.counterpartyName)
+                            } else CourierStrings.description(operation.description, LocalLanguage.current)
+                            Text(description, style = MaterialTheme.typography.bodySmall)
                         }
                         if (operation.paymentStatus.isNotBlank()) {
-                            Text(if (operation.paymentStatus == "PAID") "Оплачено" else "Долг",
+                            Text(if (operation.paymentStatus == "PAID") ct("Оплачено") else ct("Долг"),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         Text(
@@ -203,24 +212,24 @@ fun OperationsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         operation.balanceAfter?.let {
-                            Text("Баланс после операции: ${LocationUtils.formatCost(it)}",
+                            Text(ct("Баланс после операции: %s", LocationUtils.formatCost(it)),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
             }
             if (state.items.isEmpty() && !state.loading && state.error == null) {
-                item { Text("Операций пока нет") }
+                item { Text(ct("Операций пока нет")) }
             }
             state.error?.let { error ->
-                item { Text(error, color = MaterialTheme.colorScheme.error) }
+                item { Text(ct(error), color = MaterialTheme.colorScheme.error) }
             }
             if (state.loading) {
                 item { CircularProgressIndicator() }
             } else if (state.hasMore) {
                 item {
                     Button(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (state.error == null) "Загрузить ещё" else "Повторить")
+                        Text(if (state.error == null) ct("Загрузить ещё") else ct("Повторить"))
                     }
                 }
             }
@@ -228,11 +237,13 @@ fun OperationsScreen(
     }
 }
 
+@Composable
 private fun operationLabel(type: String): String = when (type) {
-    "COMMISSION" -> "Комиссия"
-    "COMMISSION_REFUND" -> "Возврат комиссии"
-    "TOP_UP" -> "Пополнение баланса"
-    "BALANCE_DEDUCTION" -> "Списание баланса"
-    "COURIER_TRANSFER" -> "Перевод между курьерами"
-    else -> type.ifBlank { "Операция" }
+    "COMMISSION" -> ct("Комиссия")
+    "COMMISSION_REFUND" -> ct("Возврат комиссии")
+    "TOP_UP" -> ct("Пополнение баланса")
+    "BALANCE_DEDUCTION" -> ct("Списание баланса")
+    "SCOOTER_RENTAL" -> ct("Аренда скутера")
+    "COURIER_TRANSFER" -> ct("Перевод между курьерами")
+    else -> type.ifBlank { ct("Операция") }
 }

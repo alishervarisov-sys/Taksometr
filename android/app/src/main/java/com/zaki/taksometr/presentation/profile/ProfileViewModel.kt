@@ -13,6 +13,8 @@ import com.zaki.taksometr.domain.repository.DeliveryRepository
 import com.zaki.taksometr.util.Constants
 import com.zaki.taksometr.util.ImageUtils
 import com.zaki.taksometr.util.Resource
+import com.zaki.taksometr.util.CourierAmount
+import com.zaki.taksometr.util.CourierMessage
 import com.zaki.taksometr.util.BalanceNotification
 import com.google.firebase.functions.FirebaseFunctions
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -58,10 +60,10 @@ data class ProfileState(
     val isLoadingTransferRecipients: Boolean = false,
     val isTransferring: Boolean = false,
     val transferError: String? = null,
-    val transferSuccess: String? = null,
+    val transferSuccess: CourierMessage? = null,
     val isRequestingTopUp: Boolean = false,
     val topUpError: String? = null,
-    val topUpSuccess: String? = null
+    val topUpSuccess: CourierMessage? = null
 )
 
 @HiltViewModel
@@ -157,7 +159,7 @@ class ProfileViewModel @Inject constructor(
                 is Resource.Error -> {
                     _state.value = _state.value.copy(
                         isUploadingPhoto = false,
-                        photoError = result.message
+                        photoError = "Не удалось сохранить фото"
                     )
                 }
                 is Resource.Loading -> Unit
@@ -202,7 +204,7 @@ class ProfileViewModel @Inject constructor(
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
-                    transferError = e.message ?: "Не удалось загрузить курьеров"
+                    transferError = "Не удалось загрузить курьеров"
                 )
             } finally {
                 _state.value = _state.value.copy(isLoadingTransferRecipients = false)
@@ -279,13 +281,13 @@ class ProfileViewModel @Inject constructor(
                 pendingTransferAmount = null
                 val recipientName = _state.value.transferRecipients
                     .firstOrNull { it.id == recipientId }
-                    ?.name ?: "курьеру"
+                    ?.name.orEmpty()
                 _state.value = _state.value.copy(
-                    transferSuccess = "Перевод ${formatTransferAmount(amount)} сомони отправлен: $recipientName"
+                    transferSuccess = CourierMessage("Перевод %s отправлен: %s", listOf(CourierAmount(amount), recipientName))
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
-                    transferError = e.message ?: "Не удалось выполнить перевод"
+                    transferError = "Не удалось выполнить перевод"
                 )
             } finally {
                 _state.value = _state.value.copy(isTransferring = false)
@@ -321,12 +323,12 @@ class ProfileViewModel @Inject constructor(
                 val actualAmount = (result["amount"] as? Number)?.toDouble() ?: amount
                 prefs.edit().remove(key).remove("${key}_amount").apply()
                 _state.value = _state.value.copy(topUpSuccess = when (status) {
-                    "APPROVED" -> "Пополнение уже одобрено"
-                    "REJECTED" -> "Предыдущая заявка отклонена. Можно отправить новую заявку."
-                    else -> "Заявка на ${formatTransferAmount(actualAmount)} сомони отправлена администратору. Ожидайте одобрения."
+                    "APPROVED" -> CourierMessage("Пополнение уже одобрено")
+                    "REJECTED" -> CourierMessage("Предыдущая заявка отклонена. Можно отправить новую заявку.")
+                    else -> CourierMessage("Заявка на %s отправлена администратору. Ожидайте одобрения.", listOf(CourierAmount(actualAmount)))
                 })
             } catch (e: Exception) {
-                _state.value = _state.value.copy(topUpError = e.localizedMessage ?: "Не удалось отправить заявку. Проверьте интернет и повторите.")
+                _state.value = _state.value.copy(topUpError = "Не удалось отправить заявку. Проверьте интернет и повторите.")
             } finally {
                 _state.value = _state.value.copy(isRequestingTopUp = false)
             }
@@ -353,6 +355,4 @@ class ProfileViewModel @Inject constructor(
         }.timeInMillis
     }
 
-    private fun formatTransferAmount(amount: Double): String =
-        if (amount % 1.0 == 0.0) amount.toLong().toString() else String.format("%.2f", amount)
 }

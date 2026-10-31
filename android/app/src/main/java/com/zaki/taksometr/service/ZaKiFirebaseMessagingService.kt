@@ -148,6 +148,14 @@ class ZaKiFirebaseMessagingService : FirebaseMessagingService() {
                     showNotification(title, body)
                 }
             }
+            "SCOOTER_RENTAL" -> {
+                if (message.data["courierId"] != authRepository.getSavedUserId()) return
+                showNotification(
+                    message.data["title"] ?: message.notification?.title ?: "Списана аренда скутера",
+                    message.data["body"] ?: message.notification?.body ?: "",
+                    notificationId = message.data["notificationId"]?.hashCode()
+                )
+            }
             "BALANCE_TRANSFER_RECEIVED" -> {
                 val title = message.data["title"] ?: message.notification?.title ?: "Баланс пополнен переводом"
                 val body = message.data["body"] ?: message.notification?.body ?: ""
@@ -222,7 +230,8 @@ class ZaKiFirebaseMessagingService : FirebaseMessagingService() {
     private fun showNotification(
         title: String,
         body: String,
-        channelId: String = ZaKiApp.NOTIFICATION_CHANNEL_ID
+        channelId: String = ZaKiApp.NOTIFICATION_CHANNEL_ID,
+        notificationId: Int? = null
     ) {
         val intent = Intent(this, com.zaki.taksometr.presentation.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -256,6 +265,6 @@ class ZaKiFirebaseMessagingService : FirebaseMessagingService() {
             .build()
 
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(System.currentTimeMillis().toInt(), notification)
+        manager.notify(notificationId ?: System.currentTimeMillis().toInt(), notification)
     }
 }

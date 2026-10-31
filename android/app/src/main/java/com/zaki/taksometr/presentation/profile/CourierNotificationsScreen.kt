@@ -1,5 +1,9 @@
 package com.zaki.taksometr.presentation.profile
 
+import com.zaki.taksometr.util.ct
+import com.zaki.taksometr.util.CourierStrings
+import com.zaki.taksometr.util.LocalLanguage
+
 import com.zaki.taksometr.presentation.theme.CourierSky
 import com.zaki.taksometr.presentation.theme.CourierInk
 import com.zaki.taksometr.presentation.theme.CourierBlueDark
@@ -68,6 +72,8 @@ class CourierNotificationsViewModel @Inject constructor(
     val state = _state.asStateFlow()
 
     private var currentUser: User? = null
+    private var language = com.zaki.taksometr.util.LocalizationManager.getCurrentLanguage(prefs).code
+    private var generation = 0
     init {
         refresh()
         viewModelScope.launch {
@@ -90,10 +96,15 @@ class CourierNotificationsViewModel @Inject constructor(
     private val readKey: String
         get() = "courier_notifications_read_$courierId"
 
-    fun refresh() {
-        if (_state.value.loading) return
+    fun refresh(selectedLanguage: String = language) {
+        language = selectedLanguage
+        generation++
         _state.value = CourierInboxState()
         loadMore()
+    }
+
+    fun useLanguage(selectedLanguage: String) {
+        if (language != selectedLanguage) refresh(selectedLanguage)
     }
 
     fun loadMore() {
@@ -104,15 +115,19 @@ class CourierNotificationsViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            val requestGeneration = generation
+            val requestedCourier = courierId
             _state.value = _state.value.copy(loading = true, error = null)
             try {
                 val request = mutableMapOf<String, Any>(
-                    "courierId" to courierId,
-                    "limit" to 50
+                    "courierId" to requestedCourier,
+                    "limit" to 50,
+                    "language" to language
                 )
                 current.nextCursor?.let { request["afterId"] = it }
                 val result = functions.getHttpsCallable("getCourierNotifications")
                     .call(request).await().getData() as? Map<*, *> ?: emptyMap<Any, Any>()
+                if (requestGeneration != generation || requestedCourier != courierId) return@launch
                 val page = (result["notifications"] as? List<*>).orEmpty().mapNotNull { raw ->
                     val row = raw as? Map<*, *> ?: return@mapNotNull null
                     val type = row["type"] as? String ?: ""
@@ -135,9 +150,10 @@ class CourierNotificationsViewModel @Inject constructor(
                     hasUnread = allItems.any { it.createdAt > readAt }
                 )
             } catch (e: Exception) {
+                if (requestGeneration != generation || requestedCourier != courierId) return@launch
                 _state.value = _state.value.copy(
                     loading = false,
-                    error = e.localizedMessage ?: "Не удалось загрузить уведомления"
+                    error = "Не удалось загрузить уведомления"
                 )
             }
         }
@@ -159,6 +175,8 @@ fun CourierNotificationsScreen(
     viewModel: CourierNotificationsViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val language = LocalLanguage.current
+    LaunchedEffect(language) { viewModel.useLanguage(language) }
     LaunchedEffect(state.loaded, state.items.size) {
         if (state.loaded) viewModel.markRead()
     }
@@ -167,15 +185,15 @@ fun CourierNotificationsScreen(
 
         topBar = {
             TopAppBar(
-                title = { Text("Уведомления") },
+                title = { Text(ct("Уведомления")) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.Default.ArrowBack, contentDescription = ct("Назад"))
                     }
                 },
                 actions = {
                     IconButton(onClick = viewModel::refresh) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Обновить")
+                        Icon(Icons.Default.Refresh, contentDescription = ct("Обновить"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -212,13 +230,13 @@ fun CourierNotificationsScreen(
                             Text(item.title, fontWeight = FontWeight.SemiBold)
                             if (item.body.isNotBlank()) Text(item.body)
                             if (item.type == "LOW_BALANCE") {
-                                Button(onClick = onTopUpClick, modifier = Modifier.fillMaxWidth()) { Text("Пополнить баланс") }
+                                Button(onClick = onTopUpClick, modifier = Modifier.fillMaxWidth()) { Text(ct("Пополнить баланс")) }
                             }
                             if (canOpenDelivery) {
-                                Text("Открыть заказ", color = MaterialTheme.colorScheme.primary,
+                                Text(ct("Открыть заказ"), color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.bodySmall)
                             } else if (item.type == "ADMIN_MARKETPLACE_ORDER") {
-                                Text("Примите заказ на главном экране",
+                                Text(ct("Примите заказ на главном экране"),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodySmall)
                             }
@@ -233,23 +251,23 @@ fun CourierNotificationsScreen(
                 }
             }
             if (state.loaded && state.items.isEmpty() && state.error == null) {
-                item { Text("Уведомлений пока нет") }
+                item { Text(ct("Уведомлений пока нет")) }
             }
             state.error?.let { error ->
-                item { Text(error, color = MaterialTheme.colorScheme.error) }
+                item { Text(ct(error), color = MaterialTheme.colorScheme.error) }
             }
             if (state.loading) {
                 item { CircularProgressIndicator() }
             } else if (state.nextCursor != null) {
                 item {
                     Button(onClick = viewModel::loadMore, modifier = Modifier.fillMaxWidth()) {
-                        Text("Загрузить ещё")
+                        Text(ct("Загрузить ещё"))
                     }
                 }
             } else if (state.error != null) {
                 item {
                     Button(onClick = viewModel::refresh, modifier = Modifier.fillMaxWidth()) {
-                        Text("Повторить")
+                        Text(ct("Повторить"))
                     }
                 }
             }

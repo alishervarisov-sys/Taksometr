@@ -84,7 +84,8 @@ service cloud.firestore {
       allow read: if true;
       allow create: if false; // Only via Cloud Functions
       allow update: if !request.resource.data.diff(resource.data).affectedKeys()
-        .hasAny(['activeShiftSessionId', 'shiftTrackingSince', 'selfRegistered', 'onboardingStatus'])
+        .hasAny(['activeShiftSessionId', 'shiftTrackingSince', 'selfRegistered', 'onboardingStatus',
+          'rentalEnabled', 'rentalDailyAmount', 'rentalDebitTime', 'rentalNextDebitAt', 'rentalLastDebitAt', 'preferredLanguage'])
         && (resource.data.get('selfRegistered', false) != true ||
           (request.auth != null && request.auth.uid == userId &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
@@ -191,6 +192,12 @@ service cloud.firestore {
     match /balanceTopUpRequests/{requestId} {
       allow read, write: if false;
     }
+    // Daily rental settings/audit and admin grants are callable/server-only.
+    match /courierRentals/{courierId} {
+      allow read, write: if false;
+      match /audit/{revision} { allow read, write: if false; }
+    }
+    match /courierRentalAdmins/{uid} { allow read, write: if false; }
     match /adminPushTokens/{tokenId} {
       allow read, write: if false;
     }

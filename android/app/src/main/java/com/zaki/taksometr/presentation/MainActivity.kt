@@ -32,6 +32,9 @@ import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.google.firebase.messaging.FirebaseMessaging
 
 @AndroidEntryPoint
@@ -77,6 +80,7 @@ class MainActivity : ComponentActivity() {
             LocalizationManager.Language.ENGLISH -> Locale("en")
         }
         
+        Locale.setDefault(locale)
         val config = Configuration(newBase.resources.configuration)
         config.setLocale(locale)
         val context = newBase.createConfigurationContext(config)
@@ -108,6 +112,22 @@ class MainActivity : ComponentActivity() {
             val prefs = getSharedPreferences(Constants.PREFS_NAME, MODE_PRIVATE)
             val currentLanguageCode = remember {
                 mutableStateOf(LocalizationManager.getCurrentLanguage(prefs).code)
+            }
+            LaunchedEffect(currentLanguageCode.value) {
+                val language = currentLanguageCode.value
+                // GPS/balance snapshots must not restart an in-flight language request.
+                authRepository.getCurrentUser().distinctUntilChanged { before, after ->
+                    before?.id == after?.id && before?.preferredLanguage == after?.preferredLanguage &&
+                        before?.role == after?.role && before?.isBlocked == after?.isBlocked
+                }.collectLatest { user ->
+                    if (user?.role == UserRole.COURIER && !user.isBlocked && user.preferredLanguage != language) {
+                        while (authRepository.getSavedUserId() == user.id) {
+                            try { if (authRepository.setPreferredLanguage(language)) break }
+                            catch (e: Exception) { if (e is CancellationException) throw e }
+                            delay(30000)
+                        }
+                    }
+                }
             }
             var nightMode by rememberSaveable { mutableStateOf(prefs.getBoolean("night_mode", false)) }
             val appVersionState by appVersionViewModel.state.collectAsState()

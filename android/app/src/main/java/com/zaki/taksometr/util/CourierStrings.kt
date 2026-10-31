@@ -1,0 +1,180 @@
+package com.zaki.taksometr.util
+
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.text.NumberFormat
+import java.util.Locale
+
+/** App-owned courier text only. Free-form names, addresses and administrator notes remain verbatim. */
+object CourierStrings {
+    val catalog: Map<String, Map<String, String>> = mapOf(
+        "Местоположение во время работы" to mapOf("ru" to "Местоположение во время работы", "tg" to "Ҷойгиршавӣ ҳангоми кор", "en" to "Location while working"),
+        "ZaKi собирает данные о местоположении, чтобы диспетчер мог распределять заказы и видеть маршрут курьера, а приложение — рассчитывать путь и стоимость доставки. Сбор продолжается во время смены и активной доставки, даже когда приложение закрыто или не используется." to mapOf("ru" to "ZaKi собирает данные о местоположении, чтобы диспетчер мог распределять заказы и видеть маршрут курьера, а приложение — рассчитывать путь и стоимость доставки. Сбор продолжается во время смены и активной доставки, даже когда приложение закрыто или не используется.", "tg" to "ZaKi маълумоти ҷойгиршавиро ҷамъ мекунад, то диспетчер фармоишҳоро тақсим карда, масири курьерро бинад ва барнома роҳу арзиши расониданро ҳисоб кунад. Ҷамъоварӣ ҳангоми баст ва расонидани фаъол, ҳатто вақте ки барнома баста аст ё истифода намешавад, идома меёбад.", "en" to "ZaKi collects location data so the dispatcher can assign orders and view the courier’s route, and the app can calculate delivery distance and cost. Collection continues during shifts and active deliveries, even when the app is closed or not in use."),
+        "Координаты передаются на сервер ZaKi и доступны диспетчеру. При отслеживании отображается постоянное уведомление. Чтобы остановить сбор, завершите активную доставку и выключите смену. Разрешение «Всегда» запрашивается отдельно и нужно для восстановления отслеживания после перезагрузки." to mapOf("ru" to "Координаты передаются на сервер ZaKi и доступны диспетчеру. При отслеживании отображается постоянное уведомление. Чтобы остановить сбор, завершите активную доставку и выключите смену. Разрешение «Всегда» запрашивается отдельно и нужно для восстановления отслеживания после перезагрузки.", "tg" to "Координатҳо ба сервери ZaKi фиристода шуда, ба диспетчер дастрасанд. Ҳангоми пайгирӣ огоҳии доимӣ нишон дода мешавад. Барои қатъи ҷамъоварӣ расонидани фаъолро анҷом дода, бастро хомӯш кунед. Иҷозати «Ҳамеша» алоҳида дархост мешавад ва барои барқарор кардани пайгирӣ пас аз бозоғозӣ лозим аст.", "en" to "Coordinates are sent to the ZaKi server and are available to the dispatcher. A persistent notification is shown while tracking. To stop collection, complete the active delivery and turn off your shift. “Allow all the time” permission is requested separately to restore tracking after a restart."),
+        "Согласен, продолжить" to mapOf("ru" to "Согласен, продолжить", "tg" to "Розӣ ҳастам, идома диҳед", "en" to "Agree and continue"),
+        "Не сейчас — открыть профиль" to mapOf("ru" to "Не сейчас — открыть профиль", "tg" to "Ҳоло не — кушодани профил", "en" to "Not now — open profile"),
+        "Открыть профиль и настройки" to mapOf("ru" to "Открыть профиль и настройки", "tg" to "Кушодани профил ва танзимот", "en" to "Open profile and settings"),
+        "🎉 Поздравляем!" to mapOf("ru" to "🎉 Поздравляем!", "tg" to "🎉 Табрик!", "en" to "🎉 Congratulations!"),
+        "🏆 Победитель месяца" to mapOf("ru" to "🏆 Победитель месяца", "tg" to "🏆 Ғолиби моҳ", "en" to "🏆 Courier of the month"),
+        "Победитель этого месяца — %s!" to mapOf("ru" to "Победитель этого месяца — %s!", "tg" to "Ғолиби ин моҳ — %s!", "en" to "This month’s winner is %s!"),
+        "Премия" to mapOf("ru" to "Премия", "tg" to "Мукофот", "en" to "Bonus"),
+        "Доставок" to mapOf("ru" to "Доставок", "tg" to "Расониданҳо", "en" to "Deliveries"),
+        "Спасибо!" to mapOf("ru" to "Спасибо!", "tg" to "Ташаккур!", "en" to "Thank you!"),
+        "Поздравить" to mapOf("ru" to "Поздравить", "tg" to "Табрик кардан", "en" to "Congratulate"),
+        "Новый!" to mapOf("ru" to "Новый!", "tg" to "Нав!", "en" to "New!"),
+        "Откуда" to mapOf("ru" to "Откуда", "tg" to "Аз куҷо", "en" to "Pickup"),
+        "Куда" to mapOf("ru" to "Куда", "tg" to "Ба куҷо", "en" to "Destination"),
+        "Точка на карте" to mapOf("ru" to "Точка на карте", "tg" to "Нуқта дар харита", "en" to "Point on map"),
+        "Комментарий" to mapOf("ru" to "Комментарий", "tg" to "Шарҳ", "en" to "Comment"),
+        "Отказаться от предложения" to mapOf("ru" to "Отказаться от предложения", "tg" to "Рад кардани пешниҳод", "en" to "Decline offer"),
+        "Создан: %s" to mapOf("ru" to "Создан: %s", "tg" to "Сохта шуд: %s", "en" to "Created: %s"),
+        "Персональное предложение: %s сек" to mapOf("ru" to "Персональное предложение: %s сек", "tg" to "Пешниҳоди шахсӣ: %s сония", "en" to "Personal offer: %s sec"),
+        "На принятие: %s мин" to mapOf("ru" to "На принятие: %s мин", "tg" to "Барои қабул: %s дақ", "en" to "Time to accept: %s min"),
+        " · просрочен" to mapOf("ru" to " · просрочен", "tg" to " · муҳлат гузашт", "en" to " · overdue"),
+        "Построить маршрут" to mapOf("ru" to "Построить маршрут", "tg" to "Сохтани масир", "en" to "Get directions"),
+        "Логин" to mapOf("ru" to "Логин", "tg" to "Логин", "en" to "Username"),
+        "Не удалось сохранить фото" to mapOf("ru" to "Не удалось сохранить фото", "tg" to "Захира кардани акс нашуд", "en" to "Could not save the photo"),
+        "Аренда скутера" to mapOf("ru" to "Аренда скутера", "tg" to "Иҷораи скутер", "en" to "Scooter rental"),
+        "%s в день" to mapOf("ru" to "%s в день", "tg" to "%s дар як рӯз", "en" to "%s per day"),
+        "Ежедневно в %s по Душанбе" to mapOf("ru" to "Ежедневно в %s по Душанбе", "tg" to "Ҳар рӯз соати %s бо вақти Душанбе", "en" to "Daily at %s, Dushanbe time"),
+        "Следующее списание: %s" to mapOf("ru" to "Следующее списание: %s", "tg" to "Пардохти навбатӣ: %s", "en" to "Next debit: %s"),
+        "Сумма списывается с баланса каждый день, в том числе вне смены. При нехватке средств баланс уйдёт в минус." to mapOf("ru" to "Сумма списывается с баланса каждый день, в том числе вне смены. При нехватке средств баланс уйдёт в минус.", "tg" to "Маблағ ҳар рӯз, ҳатто берун аз баст, аз тавозун гирифта мешавад. Агар маблағ кофӣ набошад, тавозун манфӣ мешавад.", "en" to "The amount is deducted every day, including days off shift. If funds are insufficient, your balance becomes negative."),
+        "Уведомления" to mapOf("ru" to "Уведомления", "tg" to "Огоҳиҳо", "en" to "Notifications"),
+        "Уведомление" to mapOf("ru" to "Уведомление", "tg" to "Огоҳӣ", "en" to "Notification"),
+        "Пополнить баланс" to mapOf("ru" to "Пополнить баланс", "tg" to "Пур кардани тавозун", "en" to "Top up balance"),
+        "Заявка на %s ожидает одобрения" to mapOf("ru" to "Заявка на %s ожидает одобрения", "tg" to "Дархост барои %s мунтазири тасдиқ аст", "en" to "Your request for %s is awaiting approval"),
+        "Перевести баланс" to mapOf("ru" to "Перевести баланс", "tg" to "Интиқоли маблағ", "en" to "Transfer balance"),
+        "Для перевода на балансе должно быть не менее 10 сомони" to mapOf("ru" to "Для перевода на балансе должно быть не менее 10 сомони", "tg" to "Барои интиқол дар тавозун бояд на кам аз 10 сомонӣ бошад", "en" to "Your balance must be at least TJS 10 to make a transfer"),
+        "Итог смены и статистика по дням" to mapOf("ru" to "Итог смены и статистика по дням", "tg" to "Ҷамъбасти баст ва омори рӯзҳо", "en" to "Shift summary and daily statistics"),
+        "График смен" to mapOf("ru" to "График смен", "tg" to "Ҷадвали бастҳо", "en" to "Shift schedule"),
+        "Комиссии и операции" to mapOf("ru" to "Комиссии и операции", "tg" to "Комиссияҳо ва амалиётҳо", "en" to "Commissions and transactions"),
+        "Заявка на %s уже отправлена. Ожидайте решения администратора." to mapOf("ru" to "Заявка на %s уже отправлена. Ожидайте решения администратора.", "tg" to "Дархост барои %s аллакай фиристода шудааст. Қарори маъмурро интизор шавед.", "en" to "Your request for %s has already been sent. Wait for the administrator’s decision."),
+        "Введите сумму. Баланс будет пополнен после одобрения администратором." to mapOf("ru" to "Введите сумму. Баланс будет пополнен после одобрения администратором.", "tg" to "Маблағро ворид кунед. Тавозун пас аз тасдиқи маъмур пур мешавад.", "en" to "Enter an amount. Your balance will be credited after administrator approval."),
+        "Сумма, сомони" to mapOf("ru" to "Сумма, сомони", "tg" to "Маблағ, сомонӣ", "en" to "Amount, TJS"),
+        "Отправка…" to mapOf("ru" to "Отправка…", "tg" to "Фиристодан…", "en" to "Sending…"),
+        "Отправить заявку" to mapOf("ru" to "Отправить заявку", "tg" to "Фиристодани дархост", "en" to "Send request"),
+        "Закрыть" to mapOf("ru" to "Закрыть", "tg" to "Пӯшидан", "en" to "Close"),
+        "Перевод баланса" to mapOf("ru" to "Перевод баланса", "tg" to "Интиқоли маблағ", "en" to "Balance transfer"),
+        "Доступны курьеры: %s" to mapOf("ru" to "Доступны курьеры: %s", "tg" to "Курьерҳои дастрас: %s", "en" to "Available couriers: %s"),
+        "Выберите курьера своего города" to mapOf("ru" to "Выберите курьера своего города", "tg" to "Курьери шаҳри худро интихоб кунед", "en" to "Choose a courier in your city"),
+        "В вашем городе нет других доступных курьеров" to mapOf("ru" to "В вашем городе нет других доступных курьеров", "tg" to "Дар шаҳри шумо курьерҳои дигари дастрас нестанд", "en" to "No other couriers are available in your city"),
+        "Курьер" to mapOf("ru" to "Курьер", "tg" to "Курьер", "en" to "Courier"),
+        "Сумма" to mapOf("ru" to "Сумма", "tg" to "Маблағ", "en" to "Amount"),
+        "сомони" to mapOf("ru" to "сомони", "tg" to "сомонӣ", "en" to "TJS"),
+        "Минимум 10 сомони" to mapOf("ru" to "Минимум 10 сомони", "tg" to "Ҳадди ақал 10 сомонӣ", "en" to "Minimum TJS 10"),
+        "Доступно: %s" to mapOf("ru" to "Доступно: %s", "tg" to "Дастрас: %s", "en" to "Available: %s"),
+        "Отправить" to mapOf("ru" to "Отправить", "tg" to "Фиристодан", "en" to "Send"),
+        "История по дням · нажмите день для подробностей" to mapOf("ru" to "История по дням · нажмите день для подробностей", "tg" to "Таърихи рӯзҳо · барои тафсилот рӯзро интихоб кунед", "en" to "Daily history · tap a day for details"),
+        "Не удалось обработать изображение" to mapOf("ru" to "Не удалось обработать изображение", "tg" to "Коркарди тасвир нашуд", "en" to "Could not process the image"),
+        "Не удалось загрузить курьеров" to mapOf("ru" to "Не удалось загрузить курьеров", "tg" to "Бор кардани курьерҳо нашуд", "en" to "Could not load couriers"),
+        "Минимальная сумма перевода — 10 сомони" to mapOf("ru" to "Минимальная сумма перевода — 10 сомони", "tg" to "Маблағи ҳадди ақали интиқол — 10 сомонӣ", "en" to "The minimum transfer amount is TJS 10"),
+        "Выберите курьера" to mapOf("ru" to "Выберите курьера", "tg" to "Курьерро интихоб кунед", "en" to "Choose a courier"),
+        "Укажите не более двух знаков после запятой" to mapOf("ru" to "Укажите не более двух знаков после запятой", "tg" to "Баъд аз вергул на бештар аз ду рақам ворид кунед", "en" to "Use no more than two decimal places"),
+        "Недостаточно средств на балансе" to mapOf("ru" to "Недостаточно средств на балансе", "tg" to "Маблағи тавозун кофӣ нест", "en" to "Insufficient balance"),
+        "Перевод %s отправлен: %s" to mapOf("ru" to "Перевод %s отправлен: %s", "tg" to "Интиқоли %s фиристода шуд: %s", "en" to "Transfer of %s sent to %s"),
+        "Не удалось выполнить перевод" to mapOf("ru" to "Не удалось выполнить перевод", "tg" to "Интиқоли маблағ нашуд", "en" to "Could not complete the transfer"),
+        "Укажите сумму от 0.01 до 100000 сомони, не более двух знаков после запятой" to mapOf("ru" to "Укажите сумму от 0.01 до 100000 сомони, не более двух знаков после запятой", "tg" to "Маблағро аз 0.01 то 100000 сомонӣ бо на бештар аз ду рақам баъд аз вергул ворид кунед", "en" to "Enter an amount from TJS 0.01 to 100000 with no more than two decimal places"),
+        "Не удалось получить подтверждение заявки" to mapOf("ru" to "Не удалось получить подтверждение заявки", "tg" to "Гирифтани тасдиқи дархост нашуд", "en" to "Could not confirm the request"),
+        "Пополнение уже одобрено" to mapOf("ru" to "Пополнение уже одобрено", "tg" to "Пуркунии тавозун аллакай тасдиқ шудааст", "en" to "The top-up has already been approved"),
+        "Предыдущая заявка отклонена. Можно отправить новую заявку." to mapOf("ru" to "Предыдущая заявка отклонена. Можно отправить новую заявку.", "tg" to "Дархости пешина рад шуд. Шумо метавонед дархости нав фиристед.", "en" to "The previous request was rejected. You can send a new request."),
+        "Заявка на %s отправлена администратору. Ожидайте одобрения." to mapOf("ru" to "Заявка на %s отправлена администратору. Ожидайте одобрения.", "tg" to "Дархост барои %s ба маъмур фиристода шуд. Тасдиқро интизор шавед.", "en" to "Your request for %s was sent to the administrator. Wait for approval."),
+        "Не удалось отправить заявку. Проверьте интернет и повторите." to mapOf("ru" to "Не удалось отправить заявку. Проверьте интернет и повторите.", "tg" to "Фиристодани дархост нашуд. Интернетро санҷед ва такрор кунед.", "en" to "Could not send the request. Check your connection and retry."),
+        "Войдите в аккаунт курьера" to mapOf("ru" to "Войдите в аккаунт курьера", "tg" to "Ба ҳисоби курьер ворид шавед", "en" to "Sign in to your courier account"),
+        "Не удалось загрузить операции" to mapOf("ru" to "Не удалось загрузить операции", "tg" to "Бор кардани амалиётҳо нашуд", "en" to "Could not load transactions"),
+        "Назад" to mapOf("ru" to "Назад", "tg" to "Бозгашт", "en" to "Back"),
+        "Обновить" to mapOf("ru" to "Обновить", "tg" to "Навсозӣ", "en" to "Refresh"),
+        "Комиссии за доставки, возвраты, пополнения и переводы" to mapOf("ru" to "Комиссии за доставки, возвраты, пополнения и переводы", "tg" to "Комиссияҳои расонидан, баргардонидан, пуркунии тавозун ва интиқолҳо", "en" to "Delivery commissions, refunds, top-ups and transfers"),
+        "Доставка №%s · открыть заказ" to mapOf("ru" to "Доставка №%s · открыть заказ", "tg" to "Расонидани №%s · кушодани фармоиш", "en" to "Delivery #%s · open order"),
+        "Оплачено" to mapOf("ru" to "Оплачено", "tg" to "Пардохт шудааст", "en" to "Paid"),
+        "Долг" to mapOf("ru" to "Долг", "tg" to "Қарз", "en" to "Debt"),
+        "Баланс после операции: %s" to mapOf("ru" to "Баланс после операции: %s", "tg" to "Тавозун пас аз амалиёт: %s", "en" to "Balance after transaction: %s"),
+        "Операций пока нет" to mapOf("ru" to "Операций пока нет", "tg" to "Ҳоло амалиётҳо нестанд", "en" to "No transactions yet"),
+        "Загрузить ещё" to mapOf("ru" to "Загрузить ещё", "tg" to "Боз бор кардан", "en" to "Load more"),
+        "Повторить" to mapOf("ru" to "Повторить", "tg" to "Такрор", "en" to "Retry"),
+        "Комиссия" to mapOf("ru" to "Комиссия", "tg" to "Комиссия", "en" to "Commission"),
+        "Возврат комиссии" to mapOf("ru" to "Возврат комиссии", "tg" to "Баргардонидани комиссия", "en" to "Commission refund"),
+        "Пополнение баланса" to mapOf("ru" to "Пополнение баланса", "tg" to "Пуркунии тавозун", "en" to "Balance top-up"),
+        "Списание баланса" to mapOf("ru" to "Списание баланса", "tg" to "Гирифтани маблағ аз тавозун", "en" to "Balance debit"),
+        "Перевод между курьерами" to mapOf("ru" to "Перевод между курьерами", "tg" to "Интиқол байни курьерҳо", "en" to "Courier transfer"),
+        "Операция" to mapOf("ru" to "Операция", "tg" to "Амалиёт", "en" to "Transaction"),
+        "Не удалось загрузить уведомления" to mapOf("ru" to "Не удалось загрузить уведомления", "tg" to "Бор кардани огоҳиҳо нашуд", "en" to "Could not load notifications"),
+        "Открыть заказ" to mapOf("ru" to "Открыть заказ", "tg" to "Кушодани фармоиш", "en" to "Open order"),
+        "Примите заказ на главном экране" to mapOf("ru" to "Примите заказ на главном экране", "tg" to "Фармоишро дар экрани асосӣ қабул кунед", "en" to "Accept the order on the home screen"),
+        "Уведомлений пока нет" to mapOf("ru" to "Уведомлений пока нет", "tg" to "Ҳоло огоҳиҳо нестанд", "en" to "No notifications yet"),
+        "Не удалось загрузить итог дня" to mapOf("ru" to "Не удалось загрузить итог дня", "tg" to "Бор кардани ҷамъбасти рӯз нашуд", "en" to "Could not load the daily summary"),
+        "Итог за день" to mapOf("ru" to "Итог за день", "tg" to "Ҷамъбасти рӯз", "en" to "Daily summary"),
+        "← День" to mapOf("ru" to "← День", "tg" to "← Рӯз", "en" to "← Day"),
+        "День →" to mapOf("ru" to "День →", "tg" to "Рӯз →", "en" to "Day →"),
+        "Время Душанбе · доставки по времени завершения" to mapOf("ru" to "Время Душанбе · доставки по времени завершения", "tg" to "Вақти Душанбе · расониданҳо аз рӯи вақти анҷом", "en" to "Dushanbe time · deliveries by completion time"),
+        "Время на смене" to mapOf("ru" to "Время на смене", "tg" to "Вақти кор дар баст", "en" to "Time on shift"),
+        "%s ч %s мин" to mapOf("ru" to "%s ч %s мин", "tg" to "%s соат %s дақ", "en" to "%s h %s min"),
+        "Не учитывалось" to mapOf("ru" to "Не учитывалось", "tg" to "Ба ҳисоб гирифта нашуд", "en" to "Not tracked"),
+        "Завершено доставок" to mapOf("ru" to "Завершено доставок", "tg" to "Расониданҳои анҷомшуда", "en" to "Completed deliveries"),
+        "Начислено за доставки" to mapOf("ru" to "Начислено за доставки", "tg" to "Маблағи расониданҳо", "en" to "Delivery earnings"),
+        "После комиссии" to mapOf("ru" to "После комиссии", "tg" to "Пас аз комиссия", "en" to "After commission"),
+        "Смена продолжается" to mapOf("ru" to "Смена продолжается", "tg" to "Баст идома дорад", "en" to "Shift in progress"),
+        "Сумма после комиссии не включает пополнения, переводы и стоимость товаров. Показаны синхронизированные доставки." to mapOf("ru" to "Сумма после комиссии не включает пополнения, переводы и стоимость товаров. Показаны синхронизированные доставки.", "tg" to "Маблағи пас аз комиссия пуркунии тавозун, интиқолҳо ва арзиши молро дар бар намегирад. Расониданҳои ҳамоҳангшуда нишон дода шудаанд.", "en" to "The amount after commission excludes top-ups, transfers and goods. Only synced deliveries are shown."),
+        "Учёт времени начнётся при выходе на смену в обновлённом приложении." to mapOf("ru" to "Учёт времени начнётся при выходе на смену в обновлённом приложении.", "tg" to "Ҳисоби вақт ҳангоми оғози баст дар барномаи навшуда оғоз мешавад.", "en" to "Time tracking starts when you go on shift in the updated app."),
+        "Учёт времени ведётся с %s. Старые часы смен не восстановлены." to mapOf("ru" to "Учёт времени ведётся с %s. Старые часы смен не восстановлены.", "tg" to "Ҳисоби вақт аз %s бурда мешавад. Соатҳои бастҳои пешина барқарор нашудаанд.", "en" to "Time has been tracked since %s. Previous shift hours have not been restored."),
+        "Обновить итог" to mapOf("ru" to "Обновить итог", "tg" to "Навсозии ҷамъбаст", "en" to "Refresh summary"),
+        "Войдите в приложение заново, чтобы открыть график" to mapOf("ru" to "Войдите в приложение заново, чтобы открыть график", "tg" to "Барои кушодани ҷадвал ба барнома аз нав ворид шавед", "en" to "Sign in again to view the schedule"),
+        "Не удалось загрузить график. Проверьте подключение и доступ к учётной записи" to mapOf("ru" to "Не удалось загрузить график. Проверьте подключение и доступ к учётной записи", "tg" to "Бор кардани ҷадвал нашуд. Пайвастшавӣ ва дастрасӣ ба ҳисобро санҷед", "en" to "Could not load the schedule. Check your connection and account access"),
+        "Не удалось прочитать график. Обновите приложение или обратитесь к администратору" to mapOf("ru" to "Не удалось прочитать график. Обновите приложение или обратитесь к администратору", "tg" to "Хондани ҷадвал нашуд. Барномаро нав кунед ё ба маъмур муроҷиат кунед", "en" to "Could not read the schedule. Update the app or contact the administrator"),
+        "Вы на смене до %s%s" to mapOf("ru" to "Вы на смене до %s%s", "tg" to "Басти шумо то %s%s аст", "en" to "Your scheduled shift ends at %s%s"),
+        " завтра" to mapOf("ru" to " завтра", "tg" to " фардо", "en" to " tomorrow"),
+        "По графику администратора · время Душанбе" to mapOf("ru" to "По графику администратора · время Душанбе", "tg" to "Аз рӯи ҷадвали маъмур · вақти Душанбе", "en" to "Administrator’s schedule · Dushanbe time"),
+        "Сохранённый график · ожидаем подтверждение сервера" to mapOf("ru" to "Сохранённый график · ожидаем подтверждение сервера", "tg" to "Ҷадвали захирашуда · мунтазири тасдиқи сервер", "en" to "Saved schedule · awaiting server confirmation"),
+        "Общий график — в профиле" to mapOf("ru" to "Общий график — в профиле", "tg" to "Ҷадвали умумӣ — дар профил", "en" to "Full schedule is in your profile"),
+        "Пн" to mapOf("ru" to "Пн", "tg" to "Дш", "en" to "Mon"),
+        "Вт" to mapOf("ru" to "Вт", "tg" to "Сш", "en" to "Tue"),
+        "Ср" to mapOf("ru" to "Ср", "tg" to "Чш", "en" to "Wed"),
+        "Чт" to mapOf("ru" to "Чт", "tg" to "Пш", "en" to "Thu"),
+        "Пт" to mapOf("ru" to "Пт", "tg" to "Ҷм", "en" to "Fri"),
+        "Сб" to mapOf("ru" to "Сб", "tg" to "Шб", "en" to "Sat"),
+        "Вс" to mapOf("ru" to "Вс", "tg" to "Яш", "en" to "Sun"),
+        "Закрыть график" to mapOf("ru" to "Закрыть график", "tg" to "Пӯшидани ҷадвал", "en" to "Close schedule"),
+        "← Неделя" to mapOf("ru" to "← Неделя", "tg" to "← Ҳафта", "en" to "← Week"),
+        "Неделя →" to mapOf("ru" to "Неделя →", "tg" to "Ҳафта →", "en" to "Week →"),
+        "Текущая" to mapOf("ru" to "Текущая", "tg" to "Ҷорӣ", "en" to "Current"),
+        "Следующая" to mapOf("ru" to "Следующая", "tg" to "Навбатӣ", "en" to "Next"),
+        "Время Душанбе · ваша строка выделена цветом и пометкой «Вы». Таблицу можно прокручивать вправо." to mapOf("ru" to "Время Душанбе · ваша строка выделена цветом и пометкой «Вы». Таблицу можно прокручивать вправо.", "tg" to "Вақти Душанбе · сатри шумо бо ранг ва нишонаи «Шумо» ҷудо шудааст. Ҷадвалро ба рост ҳаракат додан мумкин аст.", "en" to "Dushanbe time · your row is highlighted and marked “You”. Scroll the table to the right."),
+        "(+1) — окончание смены на следующий день" to mapOf("ru" to "(+1) — окончание смены на следующий день", "tg" to "(+1) — анҷоми баст дар рӯзи дигар", "en" to "(+1) — shift ends the next day"),
+        "Сохранённые данные. Для свежего графика требуется подключение." to mapOf("ru" to "Сохранённые данные. Для свежего графика требуется подключение.", "tg" to "Маълумоти захирашуда. Барои ҷадвали нав пайвастшавӣ лозим аст.", "en" to "Saved data. Connect to get the latest schedule."),
+        "Администратор ещё не опубликовал график на эту неделю" to mapOf("ru" to "Администратор ещё не опубликовал график на эту неделю", "tg" to "Маъмур ҳанӯз ҷадвали ин ҳафтаро нашр накардааст", "en" to "The administrator has not published this week’s schedule yet"),
+        "Вам пока не назначены смены на эту неделю" to mapOf("ru" to "Вам пока не назначены смены на эту неделю", "tg" to "Барои шумо ҳанӯз бастҳои ин ҳафта таъин нашудаанд", "en" to "You have no assigned shifts this week yet"),
+        "На эту неделю смены не назначены" to mapOf("ru" to "На эту неделю смены не назначены", "tg" to "Барои ин ҳафта бастҳо таъин нашудаанд", "en" to "No shifts are assigned this week"),
+        " · Вы" to mapOf("ru" to " · Вы", "tg" to " · Шумо", "en" to " · You"),
+        "Выходной" to mapOf("ru" to "Выходной", "tg" to "Рӯзи истироҳат", "en" to "Day off"),
+        "Аренда скутера за %s" to mapOf("ru" to "Аренда скутера за %s", "tg" to "Иҷораи скутер барои %s", "en" to "Scooter rental for %s"),
+        "Пополнение по заявке курьера" to mapOf("ru" to "Пополнение по заявке курьера", "tg" to "Пуркунии тавозун бо дархости курьер", "en" to "Top-up requested by courier"),
+        "Списание баланса администратором" to mapOf("ru" to "Списание баланса администратором", "tg" to "Гирифтани маблағ аз тавозун аз ҷониби маъмур", "en" to "Balance debited by administrator"),
+        "Комиссия %s%% за доставку" to mapOf("ru" to "Комиссия %s%% за доставку", "tg" to "Комиссияи %s%% барои расонидан", "en" to "%s%% delivery commission"),
+        "Комиссия за доставку (завершена админом)" to mapOf("ru" to "Комиссия за доставку (завершена админом)", "tg" to "Комиссия барои расонидан (аз ҷониби маъмур анҷом дода шуд)", "en" to "Delivery commission (completed by administrator)"),
+        "Возврат комиссии (доставка отменена админом)" to mapOf("ru" to "Возврат комиссии (доставка отменена админом)", "tg" to "Баргардонидани комиссия (расонидан аз ҷониби маъмур бекор шуд)", "en" to "Commission refund (delivery cancelled by administrator)"),
+        "Перевод: %s" to mapOf("ru" to "Перевод: %s", "tg" to "Интиқол: %s", "en" to "Sent: %s"),
+        "Получено: %s" to mapOf("ru" to "Получено: %s", "tg" to "Гирифта шуд: %s", "en" to "Received: %s"),
+    )
+
+    fun text(source: String, language: String, vararg args: Any): String {
+        val translated = catalog[source]?.let { it[language] ?: it["en"] } ?: source
+        return if (args.isEmpty()) translated else String.format(Locale.forLanguageTag(language), translated, *args)
+    }
+
+    fun money(amount: Double, language: String): String {
+        if (!amount.isFinite()) return "—"
+        val format = NumberFormat.getNumberInstance(Locale.forLanguageTag(language)).apply { maximumFractionDigits = 2 }
+        val rounded = BigDecimal.valueOf(amount).setScale(2, RoundingMode.HALF_UP)
+        return "${format.format(rounded)} ${text("сомони", language)}"
+    }
+
+    fun description(source: String, language: String): String {
+        if (catalog.containsKey(source)) return text(source, language)
+        Regex("^Аренда скутера за (\\d{4}-\\d{2}-\\d{2})$").matchEntire(source)?.let {
+            return text("Аренда скутера за %s", language, it.groupValues[1])
+        }
+        Regex("^Комиссия ([0-9.,]+)% за доставку$").matchEntire(source)?.let {
+            return text("Комиссия %s%% за доставку", language, it.groupValues[1])
+        }
+        return source
+    }
+}

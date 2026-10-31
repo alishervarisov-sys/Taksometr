@@ -16,6 +16,8 @@ interface AuthRepository {
     fun getSavedUserId(): String?
     fun getSavedUserRole(): UserRole?
     suspend fun updateFcmToken(token: String)
+    /** Saves only the authenticated courier's notification language. */
+    suspend fun setPreferredLanguage(language: String): Boolean
     /** Saves the courier's profile photo (compressed base64 JPEG) to their user document. */
     suspend fun updateProfilePhoto(photoBase64: String): Resource<Unit>
     /** Sets the courier's manual "on shift" flag on their user document. */

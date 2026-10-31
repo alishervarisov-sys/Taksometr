@@ -1,5 +1,68 @@
 # Проверка сборок Google Play
 
+## Обновление Google Play 1.10.22 — 31.10.2026
+
+- Package: `com.zaki.taksometr`, versionName `1.10.22`, versionCode `44`,
+  minSdk `26`, targetSdk `36`, debuggable `false`.
+- Подписанный AAB: `.release/google-play-1.10.22/ZaKi-Courier-1.10.22-play.aab`,
+  11 064 140 байт. SHA-256:
+  `a3d68e7021d18e0d16ae98c21b81aefa19956822c26b79f87372c659978ce850`.
+- Сохранён прежний Play upload certificate SHA-256
+  `67d6dbece76508d021d95daba66972b3de2757c2ee1ffaf998a66db4a0430329`.
+- Локализация: 145 текстов tg/ru/en для аренды, баланса/переводов, операций,
+  уведомлений, графика, итогов дня и Home. Проверены ключи всех шести экранов,
+  подстановки, отрицательные копейки, выбор языка при показе сообщений и
+  сохранение имён/свободного текста. Язык push синхронизируется только для
+  текущего подтверждённого курьера; обновления GPS/баланса не перезапускают RPC.
+- Итоговый `testReleaseUnitTest lintRelease bundleRelease -PpreparePlayRelease
+  --max-workers=2`: BUILD SUCCESSFUL in 10m 48s; 43 теста, 0 ошибок/падений,
+  lint: 0 ошибок, 124 предупреждения. Журнал: `build-final.log` рядом с AAB.
+- jarsigner, прежний сертификат, bundletool validate, manifest и ZIP CRC прошли;
+  PAGE_ALIGNMENT_16K, native `.so` отсутствуют. В DEX проверены английские и
+  таджикские переводы, `preferredLanguage`, `setCourierLanguage`, поля аренды
+  и legal URL. Встроенные assets совпадают с `.verification/rental-admin`.
+  R8 mapping встроен в AAB, копия и SHA256SUMS сохранены рядом.
+- Опубликованы `setCourierLanguage`, `getCourierNotifications`,
+  `sendCourierNotification`, `retryCourierNotifications`, `topUpBalance`,
+  `reviewBalanceTopUp` и правила. Все шесть Functions ACTIVE, анонимная смена
+  языка отклоняется с 401, пустая история с запросом языка отвечает 200.
+  Правила совпадают с проверенными исходниками. Серверные переводы и авторизация
+  прошли self-test и demo-zaki-rental emulator; отчёты:
+  `.release/localization-2026-10-31/`.
+- Подписанный AAB в Play Console агентом не загружался и через Play не
+  устанавливался. Переключение языков и push на телефоне требуют проверки после
+  установки. Курьеры, балансы, настройки аренды и minVersionCode не менялись
+  проверками. Веб-админка в этом выпуске не перепубликовывалась.
+
+## Обновление Google Play 1.10.21 — 31.10.2026
+
+- Package: `com.zaki.taksometr`, versionName `1.10.21`, versionCode `43`,
+  minSdk `26`, targetSdk `36`, debuggable `false`.
+- Подписанный AAB: `.release/google-play-1.10.21/ZaKi-Courier-1.10.21-play.aab`,
+  11 046 358 байт. SHA-256:
+  `81a17663de637eb67a42fa11003df11683059580267d553dcd161ef641805eb1`.
+- Повторно использован прежний upload certificate SHA-256
+  `67d6dbece76508d021d95daba66972b3de2757c2ee1ffaf998a66db4a0430329`.
+- `testReleaseUnitTest lintRelease bundleRelease -PpreparePlayRelease
+  -Pkotlin.incremental=false`: BUILD SUCCESSFUL in 16m 4s; 39 тестов,
+  0 ошибок/падений; lint — 0 ошибок. Проверены jarsigner, сертификат, bundletool
+  validate, manifest, ZIP CRC, PAGE_ALIGNMENT_16K; native `.so` отсутствуют.
+- В DEX проверены поля аренды, `SCOOTER_RENTAL`, экран аренды и публичные legal
+  URL. Встроенная админка побайтно совпадает с опубликованной сборкой
+  `index-CHlr0unw.js`; устаревшие встроенные JS удалены. R8 mapping встроен в AAB,
+  отдельная копия, release notes и `SHA256SUMS.txt` находятся рядом с файлом.
+- Три rental Functions, два обработчика уведомлений и правила опубликованы.
+  Все пять Functions ACTIVE, callables отклоняют анонимные запросы с HTTP 401;
+  минутный планировщик ENABLED в Asia/Dushanbe, первые запуски завершились `ok`.
+  Опубликованные правила совпадают с проверенными исходниками. Админка:
+  `https://zakitaksometr.web.app/couriers`, Hosting version `f13108d8210b0d5b`;
+  все 15 прежних загрузок и конфигурация Hosting сохранены. Подробности:
+  `.release/rental-2026-10-31/`.
+- В Play Console файл не загружался: загрузку выполняет владелец. Подписанный
+  AAB через Play не устанавливался, delivery rental push на телефоне пока не
+  проверялся. Никакому курьеру аренда этой публикацией не включалась;
+  minVersionCode не менялся. Crashlytics mapping upload отключён для подготовки.
+
 ## Обновление Google Play 1.10.20 — 27.10.2026
 
 - Package: `com.zaki.taksometr`, versionName `1.10.20`, versionCode `42`,

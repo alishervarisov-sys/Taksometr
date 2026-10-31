@@ -13,6 +13,8 @@ import {validLocation} from "./dispatch/hard-constraints";
 import {applyGoogleRoadMetrics} from "./dispatch/routes-api-service";
 import {CourierCandidate, GeoPoint} from "./dispatch/contracts";
 import {createBalanceService} from "./balance-service";
+import {createCourierRentalService} from "./courier-rental";
+import {createCourierLanguageService, localizedCourierNotification} from "./courier-localization";
 import {createAdminPushService} from "./admin-push";
 import {createOperationsService} from "./operations-service";
 import {createShiftService} from "./shift-service";
@@ -24,6 +26,13 @@ import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuff
 admin.initializeApp();
 
 const db = admin.firestore();
+
+const courierRentalService = createCourierRentalService(db);
+export const setCourierLanguage = functions.https.onCall(createCourierLanguageService(db));
+export const getCourierRental = functions.https.onCall(courierRentalService.get);
+export const saveCourierRental = functions.https.onCall(courierRentalService.save);
+export const chargeCourierRentals = functions.runWith({timeoutSeconds: 300, maxInstances: 1}).pubsub
+  .schedule("every 1 minutes").timeZone("Asia/Dushanbe").onRun(() => courierRentalService.chargeDue());
 
 const courierChat = createCourierChat(db);
 export const courierChatLogin = functions.https.onCall(courierChat.login);
@@ -389,8 +398,8 @@ async function sendPushToCourier(courierData: any, payload: {
       // and carry the payload type/ids.
       data: {
         ...payload.data,
-        title: payload.title,
-        body: payload.body,
+        ...localizedCourierNotification(payload.data.type || "", payload.data,
+          {title: payload.title, body: payload.body}, courierData?.preferredLanguage),
       },
       android: {
         priority: "high",
@@ -400,14 +409,15 @@ async function sendPushToCourier(courierData: any, payload: {
     if (options?.withSystemNotification) {
       // Guaranteed delivery: the OS renders this even when the app is killed.
       message.notification = {
-        title: payload.title,
-        body: payload.body,
+        ...localizedCourierNotification(payload.data.type || "", payload.data,
+          {title: payload.title, body: payload.body}, courierData?.preferredLanguage),
       };
       message.android = {
         priority: "high",
         notification: {
           channelId: options.androidChannelId || "zaki_notifications",
           sound: options.androidSound || "default",
+          ...(payload.data.type === "SCOOTER_RENTAL" ? {tag: payload.data.notificationId} : {}),
         },
       };
     }
@@ -3223,11 +3233,13 @@ export const getCourierNotifications = functions.https.onCall(async (data) => {
       (courier.get("lowBalanceNotificationActive") === true && courier.get("lowBalanceNotificationId") === doc.id))
     ).map(doc => {
       const type = doc.get("type") || "";
+      const translated = localizedCourierNotification(type, doc.get("payload") || {},
+        {title: doc.get("title") || "", body: doc.get("body") || ""}, data.language || courier.get("preferredLanguage"));
       return {
         id: doc.id,
         type,
-        title: doc.get("title") || "",
-        body: doc.get("body") || "",
+        title: translated.title,
+        body: translated.body,
         createdAt: doc.get("createdAt") || 0,
         // A broadcast marketplace notification belongs to no courier yet.
         // Do not expose its identifier through the inbox detail action.

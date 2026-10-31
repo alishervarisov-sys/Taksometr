@@ -63,7 +63,13 @@ class AuthRepositoryImpl @Inject constructor(
                 lowBalanceNotificationActive = doc.getBoolean("lowBalanceNotificationActive") ?: false,
                 lowBalanceNotificationId = doc.getString("lowBalanceNotificationId") ?: "",
                 pendingTopUpRequestId = doc.getString("pendingTopUpRequestId") ?: "",
-                pendingTopUpAmount = doc.getDouble("pendingTopUpAmount") ?: 0.0
+                pendingTopUpAmount = doc.getDouble("pendingTopUpAmount") ?: 0.0,
+                rentalEnabled = doc.getBoolean("rentalEnabled") ?: false,
+                rentalDailyAmount = doc.getDouble("rentalDailyAmount") ?: 0.0,
+                rentalDebitTime = doc.getString("rentalDebitTime") ?: "",
+                rentalNextDebitAt = doc.getLong("rentalNextDebitAt") ?: 0L,
+                rentalLastDebitAt = doc.getLong("rentalLastDebitAt") ?: 0L,
+                preferredLanguage = doc.getString("preferredLanguage").orEmpty()
             )
 
             if (user.isBlocked) {
@@ -114,7 +120,13 @@ class AuthRepositoryImpl @Inject constructor(
                 id = uid, login = doc.getString("login") ?: "", name = doc.getString("name") ?: "",
                 phone = doc.getString("phone") ?: "", city = doc.getString("city") ?: "",
                 role = UserRole.COURIER, isOnShift = doc.getBoolean("isOnShift") ?: true,
-                isOnline = doc.getBoolean("isOnline") ?: false, balance = doc.getDouble("balance") ?: 0.0
+                isOnline = doc.getBoolean("isOnline") ?: false, balance = doc.getDouble("balance") ?: 0.0,
+                rentalEnabled = doc.getBoolean("rentalEnabled") ?: false,
+                rentalDailyAmount = doc.getDouble("rentalDailyAmount") ?: 0.0,
+                rentalDebitTime = doc.getString("rentalDebitTime") ?: "",
+                rentalNextDebitAt = doc.getLong("rentalNextDebitAt") ?: 0L,
+                rentalLastDebitAt = doc.getLong("rentalLastDebitAt") ?: 0L,
+                preferredLanguage = doc.getString("preferredLanguage").orEmpty()
             )
             prefs.edit().putString(Constants.PREF_USER_ID, uid).putString(Constants.PREF_USER_NAME, user.name)
                 .putString(Constants.PREF_USER_ROLE, UserRole.COURIER.name).putBoolean(Constants.PREF_IS_LOGGED_IN, true)
@@ -190,7 +202,13 @@ class AuthRepositoryImpl @Inject constructor(
                     lowBalanceNotificationActive = snapshot.getBoolean("lowBalanceNotificationActive") ?: false,
                     lowBalanceNotificationId = snapshot.getString("lowBalanceNotificationId") ?: "",
                     pendingTopUpRequestId = snapshot.getString("pendingTopUpRequestId") ?: "",
-                    pendingTopUpAmount = snapshot.getDouble("pendingTopUpAmount") ?: 0.0
+                    pendingTopUpAmount = snapshot.getDouble("pendingTopUpAmount") ?: 0.0,
+                    rentalEnabled = snapshot.getBoolean("rentalEnabled") ?: false,
+                    rentalDailyAmount = snapshot.getDouble("rentalDailyAmount") ?: 0.0,
+                    rentalDebitTime = snapshot.getString("rentalDebitTime") ?: "",
+                    rentalNextDebitAt = snapshot.getLong("rentalNextDebitAt") ?: 0L,
+                    rentalLastDebitAt = snapshot.getLong("rentalLastDebitAt") ?: 0L,
+                    preferredLanguage = snapshot.getString("preferredLanguage").orEmpty()
                 )
                 // Keep the shift-flag mirror in sync (covers admin-side changes).
                 prefs.edit().putBoolean(Constants.PREF_IS_ON_SHIFT, user.isOnShift).apply()
@@ -222,6 +240,13 @@ class AuthRepositoryImpl @Inject constructor(
             .document(userId)
             .update("fcmToken", token)
             .await()
+    }
+
+    override suspend fun setPreferredLanguage(language: String): Boolean {
+        val userId = getSavedUserId() ?: return false
+        if (FirebaseAuth.getInstance().currentUser?.uid != userId || getSavedUserRole() != UserRole.COURIER) return false
+        functions.getHttpsCallable("setCourierLanguage").call(mapOf("language" to language)).await()
+        return true
     }
 
     override suspend fun reportAppVersion(versionCode: Int, versionName: String) {

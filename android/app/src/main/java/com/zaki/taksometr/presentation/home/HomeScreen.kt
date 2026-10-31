@@ -1,5 +1,7 @@
 package com.zaki.taksometr.presentation.home
 
+import com.zaki.taksometr.util.ct
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -98,15 +100,15 @@ fun HomeScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text("Местоположение во время работы", style = MaterialTheme.typography.headlineSmall)
-            Text("ZaKi собирает данные о местоположении, чтобы диспетчер мог распределять заказы и видеть маршрут курьера, а приложение — рассчитывать путь и стоимость доставки. Сбор продолжается во время смены и активной доставки, даже когда приложение закрыто или не используется.")
-            Text("Координаты передаются на сервер ZaKi и доступны диспетчеру. При отслеживании отображается постоянное уведомление. Чтобы остановить сбор, завершите активную доставку и выключите смену. Разрешение «Всегда» запрашивается отдельно и нужно для восстановления отслеживания после перезагрузки.")
+            Text(ct("Местоположение во время работы"), style = MaterialTheme.typography.headlineSmall)
+            Text(ct("ZaKi собирает данные о местоположении, чтобы диспетчер мог распределять заказы и видеть маршрут курьера, а приложение — рассчитывать путь и стоимость доставки. Сбор продолжается во время смены и активной доставки, даже когда приложение закрыто или не используется."))
+            Text(ct("Координаты передаются на сервер ZaKi и доступны диспетчеру. При отслеживании отображается постоянное уведомление. Чтобы остановить сбор, завершите активную доставку и выключите смену. Разрешение «Всегда» запрашивается отдельно и нужно для восстановления отслеживания после перезагрузки."))
             com.zaki.taksometr.presentation.components.PrivacyActions()
             Button(onClick = {
                 privacyPrefs.edit().putBoolean(Constants.PREF_LOCATION_DISCLOSURE_ACCEPTED, true).apply()
                 locationDisclosureAccepted = true
-            }) { Text("Согласен, продолжить") }
-            TextButton(onClick = onProfileClick) { Text("Не сейчас — открыть профиль") }
+            }) { Text(ct("Согласен, продолжить")) }
+            TextButton(onClick = onProfileClick) { Text(ct("Не сейчас — открыть профиль")) }
         }
         return
     }
@@ -246,7 +248,7 @@ fun HomeScreen(
                         Text(str(Strings.enableGPS))
                     }
                 }
-                TextButton(onClick = onProfileClick) { Text("Открыть профиль и настройки") }
+                TextButton(onClick = onProfileClick) { Text(ct("Открыть профиль и настройки")) }
             }
         }
         return
@@ -327,7 +329,7 @@ fun HomeScreen(
                         BadgedBox(badge = {
                             if (inboxState.hasUnread) Badge()
                         }) {
-                            Icon(Icons.Default.Notifications, contentDescription = "Уведомления")
+                            Icon(Icons.Default.Notifications, contentDescription = ct("Уведомления"))
                         }
                     }
                 },
@@ -858,7 +860,7 @@ fun WinnerCongratsDialog(
         },
         title = {
             Text(
-                text = if (winner.isWinner) "🎉 Поздравляем!" else "🏆 Победитель месяца",
+                text = if (winner.isWinner) ct("🎉 Поздравляем!") else ct("🏆 Победитель месяца"),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -882,7 +884,7 @@ fun WinnerCongratsDialog(
                 } else {
                     // Short summary for the other couriers.
                     Text(
-                        text = "Победитель этого месяца — ${winner.winnerName}!",
+                        text = ct("Победитель этого месяца — %s!", winner.winnerName),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -900,7 +902,7 @@ fun WinnerCongratsDialog(
                         WinnerStat(
                             icon = Icons.Default.AttachMoney,
                             value = LocationUtils.formatCost(winner.prizeAmount),
-                            label = "Премия",
+                            label = ct("Премия"),
                             color = AccentGreen
                         )
                     }
@@ -908,7 +910,7 @@ fun WinnerCongratsDialog(
                         WinnerStat(
                             icon = Icons.Default.DeliveryDining,
                             value = "${winner.orderCount}",
-                            label = "Доставок",
+                            label = ct("Доставок"),
                             color = AccentBlue
                         )
                     }
@@ -917,7 +919,7 @@ fun WinnerCongratsDialog(
         },
         confirmButton = {
             Button(onClick = onDismiss) {
-                Text(if (winner.isWinner) "Спасибо!" else "Поздравить")
+                Text(if (winner.isWinner) ct("Спасибо!") else ct("Поздравить"))
             }
         }
     )
@@ -989,7 +991,7 @@ fun PendingOrderCard(
                 }
                 Surface(shape = RoundedCornerShape(20.dp), color = CourierBlueSoft) {
                     Text(
-                        text = "Новый!",
+                        text = ct("Новый!"),
                         style = MaterialTheme.typography.labelSmall,
                         color = CourierBlueDark,
                         fontWeight = FontWeight.Bold,
@@ -1013,8 +1015,8 @@ fun PendingOrderCard(
                     Icon(Icons.Default.LocationOn, contentDescription = null, tint = AccentGreen, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Откуда", style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
-                        Text(pending.pickupAddress.ifBlank { "Точка на карте" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = PendingOrderTextColor)
+                        Text(ct("Откуда"), style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
+                        Text(pending.pickupAddress.ifBlank { ct("Точка на карте") }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = PendingOrderTextColor)
                     }
                     NavigateIconButton(
                         onClick = {
@@ -1031,8 +1033,8 @@ fun PendingOrderCard(
                     Icon(Icons.Default.LocationOn, contentDescription = null, tint = AccentRed, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Куда", style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
-                        Text(pending.destinationAddress.ifBlank { "Точка на карте" }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = PendingOrderTextColor)
+                        Text(ct("Куда"), style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
+                        Text(pending.destinationAddress.ifBlank { ct("Точка на карте") }, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = PendingOrderTextColor)
                     }
                     NavigateIconButton(
                         onClick = {
@@ -1049,7 +1051,7 @@ fun PendingOrderCard(
                     Icon(Icons.Default.Comment, contentDescription = null, tint = AccentBlue, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        Text("Комментарий", style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
+                        Text(ct("Комментарий"), style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
                         Text(pending.comment, style = MaterialTheme.typography.bodyMedium, color = PendingOrderTextColor)
                     }
                 }
@@ -1083,7 +1085,7 @@ fun PendingOrderCard(
                     onClick = onDecline,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isAccepting
-                ) { Text("Отказаться от предложения") }
+                ) { Text(ct("Отказаться от предложения")) }
             }
         }
     }
@@ -1115,11 +1117,11 @@ private fun OrderAcceptanceTimer(pending: PendingMarketplaceOrder) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column {
-            Text("Создан: $createdLabel", style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
-            Text(if (pending.isSmartOffer && offerLimitMs != null) "Персональное предложение: ${offerLimitMs / 1000} сек" else "На принятие: $limitMinutes мин", style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
+            Text(ct("Создан: %s", createdLabel), style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
+            Text(if (pending.isSmartOffer && offerLimitMs != null) ct("Персональное предложение: %s сек", offerLimitMs / 1000) else ct("На принятие: %s мин", limitMinutes), style = MaterialTheme.typography.labelSmall, color = PendingOrderLabelColor)
         }
         Text(
-            text = "${LocationUtils.formatDuration(elapsed)}${if (isOverdue) " · просрочен" else ""}",
+            text = "${LocationUtils.formatDuration(elapsed)}${if (isOverdue) ct(" · просрочен") else ""}",
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = timerColor
@@ -1138,7 +1140,7 @@ fun NavigateIconButton(onClick: () -> Unit) {
             contentColor = AccentBlue
         )
     ) {
-        Icon(Icons.Default.Navigation, contentDescription = "Построить маршрут")
+        Icon(Icons.Default.Navigation, contentDescription = ct("Построить маршрут"))
     }
 }
 

@@ -12,6 +12,7 @@ import { httpsCallable } from 'firebase/functions';
 import { db, functions, storage } from '../firebase';
 import CourierDetailsDialog from '../components/CourierDetailsDialog';
 import CourierApplications from '../components/CourierApplications';
+import CourierRentalDialog from '../components/CourierRentalDialog';
 
 interface CouriersProps {
   adminId: string;
@@ -29,6 +30,9 @@ interface Courier {
   isOnline: boolean;
   isBlocked: boolean;
   balance: number;
+  rentalEnabled?: boolean;
+  rentalDailyAmount?: number;
+  rentalDebitTime?: string;
   createdAt: number;
 }
 
@@ -138,6 +142,7 @@ const TAJIKISTAN_CITIES = [
 const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
   const [couriers, setCouriers] = useState<Courier[]>([]);
   const [detailsCourier, setDetailsCourier] = useState<Courier | null>(null);
+  const [rentalCourier, setRentalCourier] = useState<Courier | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
   const [newCourier, setNewCourier] = useState({
     name: '', surname: '', birthYear: '', city: '', phone: '', login: '', password: ''
@@ -526,6 +531,11 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
                     )}
                   </TableCell>
                   <TableCell onClick={(event) => event.stopPropagation()}>
+                    <Button size="small" onClick={() => setRentalCourier(courier)}
+                      title={courier.rentalEnabled ? `${formatCost(courier.rentalDailyAmount || 0)} в день, ${courier.rentalDebitTime} (Душанбе)` : 'Настроить ежедневную аренду скутера'}
+                      color={courier.rentalEnabled ? 'success' : 'primary'}>
+                      {courier.rentalEnabled ? `Аренда: ${formatCost(courier.rentalDailyAmount || 0)}/день` : 'Аренда'}
+                    </Button>
                     <IconButton onClick={() => handleOpenEdit(courier)} color="primary" title="Редактировать">
                       <Edit />
                     </IconButton>
@@ -897,6 +907,8 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
           </Button>
         </DialogActions>
       </Dialog>
+      {rentalCourier && <CourierRentalDialog courier={rentalCourier}
+        onClose={() => setRentalCourier(null)} onSaved={() => { void loadCouriers(); }} />}
     </Box>
   );
 };

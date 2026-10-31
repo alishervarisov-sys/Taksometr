@@ -119,7 +119,7 @@ export function createBalanceService(db: admin.firestore.Firestore, verifyAdmin:
         courierId, type: decision === "APPROVE" ? "BALANCE_TOP_UP" : "TOP_UP_REJECTED",
         title: decision === "APPROVE" ? "Баланс пополнен" : "Заявка на пополнение отклонена",
         body: decision === "APPROVE" ? `+${amount} сомони. Баланс: ${newBalance} сомони. ${paymentStatus === "DEBT" ? "Начислено в долг" : "Оплачено"}.` : "Обратитесь к администратору или отправьте новую заявку.",
-        payload: {courierId, requestId, newBalance: String(newBalance)}, status: "PENDING", attempts: 0, createdAt: now,
+        payload: {courierId, requestId, amount: String(amount), paymentStatus: paymentStatus || "", newBalance: String(newBalance)}, status: "PENDING", attempts: 0, createdAt: now,
       });
       return {status: targetStatus, newBalance, transactionId: decision === "APPROVE" ? ledgerRef.id : null};
     });

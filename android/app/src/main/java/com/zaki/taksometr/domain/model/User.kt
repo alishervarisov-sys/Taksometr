@@ -31,7 +31,13 @@ data class User(
     val lowBalanceNotificationActive: Boolean = false,
     val lowBalanceNotificationId: String = "",
     val pendingTopUpRequestId: String = "",
-    val pendingTopUpAmount: Double = 0.0
+    val pendingTopUpAmount: Double = 0.0,
+    val rentalEnabled: Boolean = false,
+    val rentalDailyAmount: Double = 0.0,
+    val rentalDebitTime: String = "",
+    val rentalNextDebitAt: Long = 0L,
+    val rentalLastDebitAt: Long = 0L,
+    val preferredLanguage: String = ""
 )
 
 enum class UserRole {

@@ -83,10 +83,11 @@ object LocationUtils {
      * Format distance for display
      */
     fun formatDistance(meters: Double): String {
+        val english = java.util.Locale.getDefault().language == "en"
         return if (meters < 1000) {
-            "${meters.toInt()} м"
+            "${meters.toInt()} ${if (english) "m" else "м"}"
         } else {
-            String.format("%.1f км", meters / 1000)
+            String.format("%.1f %s", meters / 1000, if (english) "km" else "км")
         }
     }
 
@@ -106,13 +107,5 @@ object LocationUtils {
     /**
      * Format cost for display (with dirams)
      */
-    fun formatCost(cost: Double): String {
-        val somoni = cost.toLong()
-        val diram = ((cost - somoni) * 100).toInt()
-        return if (diram > 0) {
-            String.format("%,d.%02d сомони", somoni, diram)
-        } else {
-            String.format("%,d сомони", somoni)
-        }
-    }
+    fun formatCost(cost: Double): String = CourierStrings.money(cost, java.util.Locale.getDefault().language)
 }

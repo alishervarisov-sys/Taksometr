@@ -1,5 +1,9 @@
 package com.zaki.taksometr.presentation.schedule
 
+import com.zaki.taksometr.util.ct
+import com.zaki.taksometr.util.CourierStrings
+import com.zaki.taksometr.util.LocalLanguage
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -110,10 +114,10 @@ fun ScheduledShiftBanner(courierId: String, onOpenProfile: () -> Unit) {
     val endDate = Instant.ofEpochMilli(shift.endMillis).atZone(scheduleZone).toLocalDate()
     Card(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Вы на смене до ${format.format(Instant.ofEpochMilli(shift.endMillis))}${if (endDate > today) " завтра" else ""}", fontWeight = FontWeight.Bold)
-            Text("По графику администратора · время Душанбе", style = MaterialTheme.typography.bodySmall)
-            if (current.cached || previous.cached) Text("Сохранённый график · ожидаем подтверждение сервера", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onOpenProfile) { Text("Общий график — в профиле") }
+            Text(ct("Вы на смене до %s%s", format.format(Instant.ofEpochMilli(shift.endMillis)), if (endDate > today) ct(" завтра") else ""), fontWeight = FontWeight.Bold)
+            Text(ct("По графику администратора · время Душанбе"), style = MaterialTheme.typography.bodySmall)
+            if (current.cached || previous.cached) Text(ct("Сохранённый график · ожидаем подтверждение сервера"), style = MaterialTheme.typography.bodySmall)
+            TextButton(onClick = onOpenProfile) { Text(ct("Общий график — в профиле")) }
         }
     }
 }
@@ -126,36 +130,36 @@ fun CourierScheduleDialog(courierId: String, onDismiss: () -> Unit) {
     val week = LocalDate.parse(selectedMonday)
     var retry by remember { mutableStateOf(0) }
     val state = scheduleState(week, courierId, retry)
-    val names = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+    val names = listOf(ct("Пн"), ct("Вт"), ct("Ср"), ct("Чт"), ct("Пт"), ct("Сб"), ct("Вс"))
     val dateFormat = remember { DateTimeFormatter.ofPattern("dd.MM") }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().systemBarsPadding()) {
             Scaffold(topBar = {
-                TopAppBar(title = { Text("График смен") }, navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Закрыть график") } })
+                TopAppBar(title = { Text(ct("График смен")) }, navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = ct("Закрыть график")) } })
             }) { padding ->
                 Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { selectedMonday = week.minusWeeks(1).toString() }) { Text("← Неделя") }
+                        TextButton(onClick = { selectedMonday = week.minusWeeks(1).toString() }) { Text(ct("← Неделя")) }
                         Text("${week.format(dateFormat)}–${week.plusDays(6).format(dateFormat)}\n${week.year}", fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { selectedMonday = week.plusWeeks(1).toString() }) { Text("Неделя →") }
+                        TextButton(onClick = { selectedMonday = week.plusWeeks(1).toString() }) { Text(ct("Неделя →")) }
                     }
                     Row {
-                        TextButton(onClick = { selectedMonday = scheduleMonday(now).toString() }) { Text("Текущая") }
-                        TextButton(onClick = { selectedMonday = scheduleMonday(now).plusWeeks(1).toString() }) { Text("Следующая") }
-                        TextButton(onClick = { retry++ }) { Text("Обновить") }
+                        TextButton(onClick = { selectedMonday = scheduleMonday(now).toString() }) { Text(ct("Текущая")) }
+                        TextButton(onClick = { selectedMonday = scheduleMonday(now).plusWeeks(1).toString() }) { Text(ct("Следующая")) }
+                        TextButton(onClick = { retry++ }) { Text(ct("Обновить")) }
                     }
-                    Text("Время Душанбе · ваша строка выделена цветом и пометкой «Вы». Таблицу можно прокручивать вправо.", style = MaterialTheme.typography.bodySmall)
-                    Text("(+1) — окончание смены на следующий день", style = MaterialTheme.typography.bodySmall)
+                    Text(ct("Время Душанбе · ваша строка выделена цветом и пометкой «Вы». Таблицу можно прокручивать вправо."), style = MaterialTheme.typography.bodySmall)
+                    Text(ct("(+1) — окончание смены на следующий день"), style = MaterialTheme.typography.bodySmall)
                     if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    if (state.cached) Text("Сохранённые данные. Для свежего графика требуется подключение.", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
-                    if (!state.loading && state.error == null && state.schedule == null) Text("Администратор ещё не опубликовал график на эту неделю")
+                    state.error?.let { Text(ct(it), color = MaterialTheme.colorScheme.error) }
+                    if (state.cached) Text(ct("Сохранённые данные. Для свежего графика требуется подключение."), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                    if (!state.loading && state.error == null && state.schedule == null) Text(ct("Администратор ещё не опубликовал график на эту неделю"))
                     state.schedule?.let { schedule ->
-                        if (schedule.rows.none { it.courierId == courierId }) Text("Вам пока не назначены смены на эту неделю")
-                        if (schedule.rows.isEmpty()) Text("На эту неделю смены не назначены")
+                        if (schedule.rows.none { it.courierId == courierId }) Text(ct("Вам пока не назначены смены на эту неделю"))
+                        if (schedule.rows.isEmpty()) Text(ct("На эту неделю смены не назначены"))
                         Column(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                             Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-                                Text("Курьер", Modifier.width(170.dp).padding(10.dp), fontWeight = FontWeight.Bold)
+                                Text(ct("Курьер"), Modifier.width(170.dp).padding(10.dp), fontWeight = FontWeight.Bold)
                                 names.forEachIndexed { index, name -> Text("$name\n${week.plusDays(index.toLong()).format(dateFormat)}", Modifier.width(106.dp).padding(10.dp), fontWeight = FontWeight.Bold) }
                             }
                             LazyColumn(Modifier.width((170 + 7 * 106).dp).weight(1f)) {
@@ -163,10 +167,10 @@ fun CourierScheduleDialog(courierId: String, onDismiss: () -> Unit) {
                                     val mine = row.courierId == courierId
                                     Row(Modifier.fillMaxWidth().background(if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.width(170.dp).padding(10.dp)) {
-                                            Text(row.name + if (mine) " · Вы" else "", fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                                            Text(row.name + if (mine) ct(" · Вы") else "", fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium, color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
                                             if (row.city.isNotBlank()) Text(row.city, style = MaterialTheme.typography.bodySmall)
                                         }
-                                        row.days.forEach { cell -> Text(cell?.label() ?: "Выходной", Modifier.width(106.dp).padding(8.dp), style = MaterialTheme.typography.bodySmall, fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal) }
+                                        row.days.forEach { cell -> Text(cell?.label() ?: ct("Выходной"), Modifier.width(106.dp).padding(8.dp), style = MaterialTheme.typography.bodySmall, fontWeight = if (mine) FontWeight.Bold else FontWeight.Normal) }
                                     }
                                     Divider()
                                 }

@@ -1,5 +1,9 @@
 package com.zaki.taksometr.presentation.profile
 
+import com.zaki.taksometr.util.ct
+import com.zaki.taksometr.util.CourierStrings
+import com.zaki.taksometr.util.LocalLanguage
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +60,7 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val language = LocalLanguage.current
     val balanceTransferEnabled = state.user?.balanceTransferEnabled == true
     val context = LocalContext.current
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -90,7 +95,7 @@ fun ProfileScreen(
 
     LaunchedEffect(state.photoError) {
         state.photoError?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(CourierStrings.text(it, language))
             viewModel.clearPhotoError()
         }
     }
@@ -99,7 +104,7 @@ fun ProfileScreen(
         state.topUpSuccess?.let {
             showTopUpDialog = false
             topUpAmount = ""
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(it.resolve(language))
             viewModel.clearTopUpMessage()
         }
     }
@@ -109,7 +114,7 @@ fun ProfileScreen(
             showTransferDialog = false
             selectedTransferRecipient = null
             transferAmount = ""
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(it.resolve(language))
             viewModel.clearTransferMessage()
         }
     }
@@ -137,7 +142,7 @@ fun ProfileScreen(
                 },
                 actions = {
                     IconButton(onClick = onNotificationsClick) {
-                        Icon(Icons.Default.Notifications, contentDescription = "Уведомления")
+                        Icon(Icons.Default.Notifications, contentDescription = ct("Уведомления"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -327,10 +332,34 @@ fun ProfileScreen(
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Пополнить баланс")
+                        Text(ct("Пополнить баланс"))
                     }
                     if (!state.user?.pendingTopUpRequestId.isNullOrBlank()) {
-                        Text("Заявка на ${LocationUtils.formatCost(state.user?.pendingTopUpAmount ?: 0.0)} ожидает одобрения", color = Color.White, modifier = Modifier.padding(top = 8.dp))
+                        Text(ct("Заявка на %s ожидает одобрения", LocationUtils.formatCost(state.user?.pendingTopUpAmount ?: 0.0)), color = Color.White, modifier = Modifier.padding(top = 8.dp))
+                    }
+                }
+            }
+
+            if (state.user?.rentalEnabled == true) {
+                item {
+                    SectionCard(title = ct("Аренда скутера")) {
+                        val user = state.user
+                        Text(ct("%s в день", LocationUtils.formatCost(user?.rentalDailyAmount ?: 0.0)),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(ct("Ежедневно в %s по Душанбе", user?.rentalDebitTime.orEmpty()),
+                            modifier = Modifier.padding(top = 6.dp))
+                        val nextDebit = user?.rentalNextDebitAt ?: 0L
+                        if (nextDebit > 0L) {
+                            val dateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).apply {
+                                timeZone = TimeZone.getTimeZone("Asia/Dushanbe")
+                            }
+                            Text(ct("Следующее списание: %s", dateFormat.format(Date(nextDebit))),
+                                modifier = Modifier.padding(top = 6.dp))
+                        }
+                        Text(ct("Сумма списывается с баланса каждый день, в том числе вне смены. При нехватке средств баланс уйдёт в минус."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp))
                     }
                 }
             }
@@ -347,7 +376,7 @@ fun ProfileScreen(
                         Divider(modifier = Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                         InfoRow(
                             icon = Icons.Default.AccountCircle,
-                            label = "Login",
+                            label = ct("Логин"),
                             value = state.user?.login ?: ""
                         )
                     }
@@ -366,11 +395,11 @@ fun ProfileScreen(
                         ) {
                             Icon(Icons.Default.SwapHoriz, contentDescription = null)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Перевести баланс")
+                            Text(ct("Перевести баланс"))
                         }
                         if ((state.user?.balance ?: 0.0) < 10.0) {
                             Text(
-                                text = "Для перевода на балансе должно быть не менее 10 сомони",
+                                text = ct("Для перевода на балансе должно быть не менее 10 сомони"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 6.dp)
@@ -411,13 +440,13 @@ fun ProfileScreen(
                 ProfileShortcut(Icons.Default.History, str(Strings.recentOrders), onHistoryClick)
             }
             item {
-                ProfileShortcut(Icons.Default.CalendarMonth, "Итог смены и статистика по дням", onDaysClick)
+                ProfileShortcut(Icons.Default.CalendarMonth, ct("Итог смены и статистика по дням"), onDaysClick)
             }
             item {
-                ProfileShortcut(Icons.Default.DateRange, "График смен", { showScheduleDialog = true })
+                ProfileShortcut(Icons.Default.DateRange, ct("График смен"), { showScheduleDialog = true })
             }
             item {
-                ProfileShortcut(Icons.Default.ReceiptLong, "Комиссии и операции", onTransactionsClick)
+                ProfileShortcut(Icons.Default.ReceiptLong, ct("Комиссии и операции"), onTransactionsClick)
             }
 
             item {
@@ -496,31 +525,31 @@ fun ProfileScreen(
         val pendingRequest = !state.user?.pendingTopUpRequestId.isNullOrBlank()
         AlertDialog(
             onDismissRequest = { if (!state.isRequestingTopUp) showTopUpDialog = false },
-            title = { Text("Пополнить баланс") },
+            title = { Text(ct("Пополнить баланс")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (pendingRequest) {
-                        Text("Заявка на ${LocationUtils.formatCost(state.user?.pendingTopUpAmount ?: 0.0)} уже отправлена. Ожидайте решения администратора.")
+                        Text(ct("Заявка на %s уже отправлена. Ожидайте решения администратора.", LocationUtils.formatCost(state.user?.pendingTopUpAmount ?: 0.0)))
                     } else {
-                        Text("Введите сумму. Баланс будет пополнен после одобрения администратором.")
+                        Text(ct("Введите сумму. Баланс будет пополнен после одобрения администратором."))
                         OutlinedTextField(
                             value = topUpAmount, onValueChange = { topUpAmount = it },
-                            label = { Text("Сумма, сомони") }, singleLine = true,
+                            label = { Text(ct("Сумма, сомони")) }, singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             enabled = !state.isRequestingTopUp, modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    state.topUpError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    state.topUpError?.let { Text(ct(it), color = MaterialTheme.colorScheme.error) }
                 }
             },
             confirmButton = {
                 if (!pendingRequest) Button(
                     onClick = { viewModel.requestTopUp(topUpAmount) },
                     enabled = topUpAmount.isNotBlank() && !state.isRequestingTopUp && state.user != null
-                ) { Text(if (state.isRequestingTopUp) "Отправка…" else "Отправить заявку") }
+                ) { Text(if (state.isRequestingTopUp) ct("Отправка…") else ct("Отправить заявку")) }
             },
             dismissButton = {
-                TextButton(onClick = { showTopUpDialog = false }, enabled = !state.isRequestingTopUp) { Text("Закрыть") }
+                TextButton(onClick = { showTopUpDialog = false }, enabled = !state.isRequestingTopUp) { Text(ct("Закрыть")) }
             }
         )
     }
@@ -561,14 +590,14 @@ fun ProfileScreen(
                 }
             },
             icon = { Icon(Icons.Default.SwapHoriz, contentDescription = null) },
-            title = { Text("Перевод баланса") },
+            title = { Text(ct("Перевод баланса")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = if (state.transferCity.isNotBlank()) {
-                            "Доступны курьеры: ${state.transferCity}"
+                            ct("Доступны курьеры: %s", state.transferCity)
                         } else {
-                            "Выберите курьера своего города"
+                            ct("Выберите курьера своего города")
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -580,7 +609,7 @@ fun ProfileScreen(
                         }
                         state.transferRecipients.isEmpty() && state.transferError == null -> {
                             Text(
-                                text = "В вашем городе нет других доступных курьеров",
+                                text = ct("В вашем городе нет других доступных курьеров"),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -597,7 +626,7 @@ fun ProfileScreen(
                                     } ?: "",
                                     onValueChange = {},
                                     readOnly = true,
-                                    label = { Text("Курьер") },
+                                    label = { Text(ct("Курьер")) },
                                     trailingIcon = {
                                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = transferMenuExpanded)
                                     },
@@ -642,9 +671,9 @@ fun ProfileScreen(
                             transferAmount = it.filter { char -> char.isDigit() || char == '.' || char == ',' }
                             viewModel.clearTransferMessage()
                         },
-                        label = { Text("Сумма") },
-                        suffix = { Text("сомони") },
-                        supportingText = { Text("Минимум 10 сомони") },
+                        label = { Text(ct("Сумма")) },
+                        suffix = { Text(ct("сомони")) },
+                        supportingText = { Text(ct("Минимум 10 сомони")) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -652,14 +681,14 @@ fun ProfileScreen(
                     )
 
                     Text(
-                        text = "Доступно: ${LocationUtils.formatCost(state.user?.balance ?: 0.0)}",
+                        text = ct("Доступно: %s", LocationUtils.formatCost(state.user?.balance ?: 0.0)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
                     state.transferError?.let { error ->
                         Text(
-                            text = error,
+                            text = ct(error),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -686,7 +715,7 @@ fun ProfileScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                     } else {
-                        Text("Отправить")
+                        Text(ct("Отправить"))
                     }
                 }
             },
@@ -742,7 +771,7 @@ fun DailyStatsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { ShiftSummaryPanel(day = summaryDay, onDayChange = { summaryDay = it }) }
-            item { Text("История по дням · нажмите день для подробностей", style = MaterialTheme.typography.bodySmall) }
+            item { Text(ct("История по дням · нажмите день для подробностей"), style = MaterialTheme.typography.bodySmall) }
             if (state.isLoading) {
                 item { CircularProgressIndicator() }
             } else if (state.dailyStats.isEmpty()) {

@@ -28,6 +28,8 @@ object BalanceNotification {
         prefs.getString("balance_notification_event_$courierId", null)?.toDoubleOrNull() == eventAt
 
     fun show(context: Context, courierId: String, title: String, body: String) {
+        val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        val language = LocalizationManager.getCurrentLanguage(prefs).code
         val intent = Intent(context, MainActivity::class.java).apply {
             action = ACTION_TOP_UP
             putExtra(EXTRA_COURIER_ID, courierId)
@@ -40,7 +42,7 @@ object BalanceNotification {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(action)
-            .addAction(R.drawable.ic_notification, "Пополнить баланс", action)
+            .addAction(R.drawable.ic_notification, CourierStrings.text("Пополнить баланс", language), action)
             .setAutoCancel(false)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()

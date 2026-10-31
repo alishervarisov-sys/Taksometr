@@ -63,6 +63,8 @@ Firebase project referenced by current configuration: `auva-70253`.
 | Version enforcement | `presentation/version/AppVersionViewModel.kt` | `settings/appVersion`, backend `setMinAppVersion`, admin `AppVersions.tsx` |
 | Commission/balance | Android `profile/OperationsScreen.kt` | admin `Commission.tsx`, backend functions containing `Commission`, `Balance`, or `Transaction` |
 | Courier top-up requests / low balance | Android `profile/ProfileViewModel.kt`, `ProfileScreen.kt` | `util/BalanceNotification.kt`, `service/ZaKiFirebaseMessagingService.kt`, backend `balance-service.ts`, admin `components/BalanceRequests.tsx` |
+| Daily scooter rental | admin `components/CourierRentalDialog.tsx` (Couriers), backend `courier-rental.ts` | Android `profile/ProfileScreen.kt`, `domain/model/User.kt`, `AuthRepositoryImpl.kt`, `OperationsScreen.kt`, `ZaKiFirebaseMessagingService.kt`, rules |
+| Courier localization (tg/ru/en) | Android `util/CourierStrings.kt`, `LocalizedText.kt`, `LocalizationManager.kt` | profile/operations/inbox/summary/schedule/Home screens, `MainActivity.kt`, `AuthRepositoryImpl.kt`, backend `courier-localization.ts`, `getCourierNotifications`, `sendPushToCourier` |
 | Admin compressed media and delivery sharing | `admin-panel/src/components/ChatSendDialogs.tsx`, `utils/chatMedia.ts` | `chat-delivery-share.ts`, `chat-content.ts`, Android `chat/ChatDeliveryMedia.kt` |
 | Admin city/group/direct chat | `admin-panel/src/pages/CourierChats.tsx` (`/chats`) | `firebase/functions/src/chat-admin.ts`, `chat-admin-access.ts`, existing chat rules/indexes |
 | Admin browser push | `admin-panel/src/adminPush.ts` | `admin-panel/public/firebase-messaging-sw.js`, backend `admin-push.ts`, `settings/webPush` |
@@ -472,6 +474,61 @@ Courier user documents mirror `pendingTopUpRequestId`, `pendingTopUpAmount`,
 `lowBalanceNotificationActive`, `lowBalanceNotificationId`, and
 `lowBalanceHandledAt`. Resolved warnings are hidden from the courier inbox.
 
+Courier localization: existing `Strings.kt`/`LocalLanguage` is complemented by
+`CourierStrings.kt` and composable `ct()` for tg/ru/en text in rental, top-ups,
+transfers, operations, inbox, shift summaries, timetable and Home system UI.
+`CourierMessage` resolves success messages and amounts in the display language;
+`LocationUtils` uses locale-aware money formatting, including negative dirams.
+`MainActivity` applies the chosen locale and retries `setCourierLanguage` while
+the matching courier is signed in. This authenticated callable only updates its
+own courier's `preferredLanguage`; direct client edits are denied by rules.
+`courier-localization.ts` formats financial/system push and inbox entries without
+rewriting stored ledger/outbox text or free-form dispatcher content. Inbox calls
+include `language`, and obsolete language/account responses are discarded.
+Tests: Android `CourierLocalizationTest` checks catalog languages/placeholders,
+negative cents, system descriptions, names and display-time language changes;
+Functions `npm run test:localization` and `npm run test:rental:emulator` cover
+notification text and actual language-auth/rules/financial invariants.
+Published 2026-10-31: `setCourierLanguage`, `getCourierNotifications`,
+`sendCourierNotification`, `retryCourierNotifications`, `topUpBalance`,
+`reviewBalanceTopUp` and Firestore rules. All six Functions are ACTIVE;
+anonymous language changes return 401, the empty localized-inbox probe returns
+200 and published rules match source. Reports:
+`.release/localization-2026-10-31/`. No production courier preference was changed
+by verification; the updated app sets its own language after installation.
+
+Daily scooter rental (`courier-rental.ts`, published 2026-10-31):
+`getCourierRental` / `saveCourierRental` require Firebase Auth and a private enabled
+global `courierRentalAdmins/{uid}` grant, falling back to `courierReviewAdmins` only
+when no explicit rental grant exists. Legacy adminId/SUPER_ADMIN strings never grant
+rental access. Couriers -> Rental opens the editor using the existing verified
+reviewer Google session. Settings and revision audit live in server-only
+`courierRentals/{courierId}` and `audit/{revision}`. `chargeCourierRentals` runs every
+minute, with all times fixed to Asia/Dushanbe. First debit uses the next future
+selected time. Each enabled calendar day charges the full amount, even off shift,
+blocked or with insufficient funds; balances may become negative. One transaction
+updates balance and schedule and writes `SCOOTER_RENTAL` ledger/outbox entries with
+deterministic `rental_{courierId}_{YYYY-MM-DD}` IDs. Retries/concurrent jobs cannot
+charge twice per local day. Outages catch up up to 31 days per courier per run;
+configuration changes settle due days first, disabled days are not charged.
+Read-only user projections: `rentalEnabled`, `rentalDailyAmount`, `rentalDebitTime`,
+`rentalNextDebitAt`, `rentalLastDebitAt`. Profile shows active terms/next debit;
+Operations and Commission label/filter rental entries. Existing notification outbox,
+FCM retries and courier inbox retain each debit even when push delivery fails.
+On 2026-10-31 the three rental Functions, `sendCourierNotification`,
+`retryCourierNotifications` and Firestore rules were deployed to auva-70253.
+All five Functions are ACTIVE; the two rental callables reject anonymous requests
+with 401. The minute scheduler is ENABLED in us-central1 with Asia/Dushanbe time.
+Published rules match tested source. Admin Hosting runs `index-CHlr0unw.js`,
+version `f13108d8210b0d5b`; /couriers and published file hashes passed verification,
+all 15 prior downloads and Hosting configuration were retained. Evidence:
+`.release/rental-2026-10-31/`. No courier rentals were enabled by this deployment.
+Phone push delivery still requires a device check after the Android update.
+Verification: Functions `npm run test:rental:emulator` (isolated demo-zaki-rental,
+actual rules/concurrent financial writes); admin `npm run test:rental` and
+`npm run build -- --outDir ../.verification/rental-admin`; Android
+`testDebugUnitTest compileDebugKotlin`.
+
 Admin Web Push (`admin-push.ts`): `getBalanceTopUpRequests` reads pending requests
 through a callable (clients have no direct collection access). Browser token
 registration uses `registerAdminWebPush`. `notifyAdminsOfTopUpRequest` sends FCM
@@ -630,6 +687,7 @@ Search all clients plus rules before changing a field. Important collections:
 - `settings`: commission, app version, Telegram/taxi state
 - `transactions`: courier commission/balance operations
 - `balanceTopUpRequests`: server-only pending/approved/rejected courier top-ups
+- `courierRentals`, `courierRentalAdmins`: private daily rental schedules/audit and trusted admin grants
 - `adminPushTokens`: server-only browser FCM token registrations
 - `courier_tracks/{courierId}/points`: on-shift breadcrumbs
 - `courierNotifications`: durable notification queue/status
@@ -1020,7 +1078,32 @@ Build, 32 JVM tests, release lint and signature/ZIP checks passed; details and h
 in `android/play/verification.md`. Console upload remains blocked as recorded in
 `android/play/console-status.md`; this is a prepared bundle, not a published release.
 
-Latest prepared Play bundle: **1.10.20 / code 42**, 2026-10-27,
+Latest prepared Play bundle: **1.10.22 / code 44**, 2026-10-31,
+`.release/google-play-1.10.22/ZaKi-Courier-1.10.22-play.aab` (11,064,140 bytes),
+signed with the same Play upload key. Adds tg/ru/en localization of rental,
+balance/transfers, operations, inbox, summaries, timetable and Home system UI;
+145 text entries, safe negative-cent formatting and authenticated push-language
+sync. All 43 release JVM tests, lintRelease (0 errors), bundleRelease,
+signature/certificate, bundletool and ZIP/16 KiB checks passed. R8 mapping,
+Russian notes, checksums and verification evidence are included. Embedded admin
+is the same rental build as 1.10.21; localization backend/rules are published.
+User uploads the AAB to Play; handset localization/push checks remain manual.
+SHA-256: `a3d68e7021d18e0d16ae98c21b81aefa19956822c26b79f87372c659978ce850`.
+Details: `android/play/verification.md`.
+
+Earlier prepared Play bundle: **1.10.21 / code 43**, 2026-10-31,
+`.release/google-play-1.10.21/ZaKi-Courier-1.10.21-play.aab` (11,046,358 bytes),
+signed with the existing Play upload key. Daily scooter rental profile/push and
+operations support, with embedded admin matching published `index-CHlr0unw.js`.
+All 39 release JVM tests, lintRelease, bundleRelease, jarsigner/certificate,
+bundletool and ZIP/16 KiB checks passed. R8 mapping, Russian notes, checksums and
+verification evidence are included. Backend/rules/Hosting are published as
+recorded above; the user uploads this AAB to Play. Handset rental push and
+installation through Play remain untested. SHA-256:
+`81a17663de637eb67a42fa11003df11683059580267d553dcd161ef641805eb1`.
+Details: `android/play/verification.md`.
+
+Earlier prepared Play bundle: **1.10.20 / code 42**, 2026-10-27,
 `.release/google-play-1.10.20/ZaKi-Courier-1.10.20-play.aab` (12,114,446 bytes),
 signed with the existing Play upload key. All 39 release JVM tests, lintRelease,
 bundleRelease, signature, bundletool and ZIP/16 KiB configuration checks passed.
