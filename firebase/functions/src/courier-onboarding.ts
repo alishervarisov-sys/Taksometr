@@ -285,6 +285,38 @@ export function createCourierOnboarding(db: admin.firestore.Firestore, deps: Dep
     });
     return {success: true};
   }
+  async function remove(data: any, context: Context) {
+    const deletedBy = await reviewer(context);
+    const id = applicationId(data);
+    await db.runTransaction(async tx => {
+      const ref = db.doc(`users/${id}`);
+      const [user, owner] = await Promise.all([tx.get(ref), tx.get(accountRef(id))]);
+      // A repeated request after a lost response must remain harmless.
+      if (!user.exists && owner.get("kind") === "DELETED") return;
+      if (!user.exists || user.get("role") !== "COURIER" || user.get("selfRegistered") !== true) {
+        return fail("not-found", "SMS-курьер не найден");
+      }
+      const [deliveries, chains] = await Promise.all([
+        tx.get(db.collection("deliveries").where("courierId", "==", id).where("status", "==", "IN_PROGRESS").limit(1)),
+        tx.get(db.collection("delivery_chains").where("courierId", "==", id).where("status", "==", "IN_PROGRESS").limit(1)),
+      ]);
+      if (!deliveries.empty || !chains.empty) {
+        return fail("failed-precondition", "Сначала завершите или переназначьте активные доставки курьера");
+      }
+      const phone = courierPhone(owner.get("phone") || user.get("phone"));
+      const challengeRef = db.doc(`courierOtpChallenges/${phone.slice(1)}`);
+      const [binding, challenge] = await Promise.all([tx.get(phoneRef(phone)), tx.get(challengeRef)]);
+      // Disable the old identity, but release its phone for a new application.
+      // Revoke pending OTPs while preserving their rate/attempt counters.
+      tx.set(accountRef(id), {kind: "DELETED", disabled: true, deletedAt: now(), deletedBy}, {merge: true});
+      if (binding.get("uid") === id) tx.delete(binding.ref);
+      if (challenge.exists) tx.update(challengeRef, {status: "REVOKED"});
+      tx.delete(ref);
+      tx.delete(appRef(id));
+      for (const kind of PHOTO_KINDS) tx.delete(appRef(id).collection("photos").doc(kind));
+    });
+    return {success: true};
+  }
   async function bindPhone(data: any, context: Context) {
     const reviewerId = await reviewer(context);
     const id = applicationId(data), phone = courierPhone(data?.phone);
@@ -304,5 +336,5 @@ export function createCourierOnboarding(db: admin.firestore.Firestore, deps: Dep
     });
     return {success: true};
   }
-  return {requestCode, verifyCode, getState, savePhoto, submit, list, detail, review, reviewerSession, manage, bindPhone};
+  return {requestCode, verifyCode, getState, savePhoto, submit, list, detail, review, reviewerSession, manage, remove, bindPhone};
 }

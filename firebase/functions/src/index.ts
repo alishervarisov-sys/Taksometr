@@ -14,6 +14,7 @@ import {applyGoogleRoadMetrics} from "./dispatch/routes-api-service";
 import {CourierCandidate, GeoPoint} from "./dispatch/contracts";
 import {createBalanceService} from "./balance-service";
 import {createCourierRentalService} from "./courier-rental";
+import {createRentalReportService} from "./rental-reports";
 import {createCourierLanguageService, localizedCourierNotification} from "./courier-localization";
 import {createAdminPushService} from "./admin-push";
 import {createOperationsService} from "./operations-service";
@@ -28,6 +29,9 @@ admin.initializeApp();
 const db = admin.firestore();
 
 const courierRentalService = createCourierRentalService(db);
+const rentalReportService = createRentalReportService(db, courierRentalService.requireAdmin);
+export const getAdminRentalReport = functions.runWith({timeoutSeconds: 120}).https.onCall(rentalReportService.report);
+export const getAdminRentalOverview = functions.runWith({timeoutSeconds: 120}).https.onCall(rentalReportService.overview);
 export const setCourierLanguage = functions.https.onCall(createCourierLanguageService(db));
 export const getCourierRental = functions.https.onCall(courierRentalService.get);
 export const saveCourierRental = functions.https.onCall(courierRentalService.save);
@@ -222,6 +226,7 @@ export const getCourierApplicationDetails = functions.https.onCall(courierOnboar
 export const reviewCourierApplication = functions.https.onCall(courierOnboarding.review);
 export const verifyCourierReviewer = functions.https.onCall(courierOnboarding.reviewerSession);
 export const manageRegisteredCourier = functions.https.onCall(courierOnboarding.manage);
+export const deleteRegisteredCourier = functions.https.onCall(courierOnboarding.remove);
 export const bindCourierLoginPhone = functions.https.onCall(courierOnboarding.bindPhone);
 
 /**

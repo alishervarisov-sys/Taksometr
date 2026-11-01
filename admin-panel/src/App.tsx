@@ -4,7 +4,10 @@ import { ThemeProvider, createTheme, CssBaseline } from '@mui/material';
 import Layout from './components/Layout';
 import { AdminShortcutsProvider } from './components/AdminShortcuts';
 import Dashboard from './pages/Dashboard';
+import { CourierPaymentsProvider } from './components/CourierPaymentsSummary';
 import Couriers from './pages/Couriers';
+import Rentals from './pages/Rentals';
+import { RentalOverviewProvider } from './components/RentalOverview';
 import CourierSchedule from './pages/CourierSchedule';
 import Tariffs from './pages/Tariffs';
 import Deliveries from './pages/Deliveries';
@@ -82,6 +85,7 @@ type CachedPage = {
 const cachedPages: CachedPage[] = [
   { path: '/', render: adminId => <Dashboard adminId={adminId} /> },
   { path: '/couriers', render: adminId => <Couriers adminId={adminId} /> },
+  { path: '/rentals', render: () => <Rentals /> },
   { path: '/courier-schedule', render: () => <CourierSchedule /> },
   { path: '/winner', render: adminId => <Winner adminId={adminId} /> },
   { path: '/tariffs', render: adminId => <Tariffs adminId={adminId} /> },
@@ -130,6 +134,8 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
     : new Set(visitedPaths).add(activePage.path);
 
   return (
+    <RentalOverviewProvider key={adminId}>
+    <CourierPaymentsProvider key={adminId}>
     <BalanceRequestsProvider key={adminId} adminId={adminId}>
     <CrmProvider key={adminId} adminId={adminId}>
     <AdminShortcutsProvider key={adminId} adminId={adminId}>
@@ -147,6 +153,8 @@ const CachedAdminShell: React.FC<CachedAdminShellProps> = ({ adminId, isSuperAdm
     </AdminShortcutsProvider>
     </CrmProvider>
     </BalanceRequestsProvider>
+    </CourierPaymentsProvider>
+    </RentalOverviewProvider>
   );
 };
 

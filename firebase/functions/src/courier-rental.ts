@@ -134,5 +134,5 @@ export function createCourierRentalService(db: admin.firestore.Firestore, clock 
     if (errors.length) throw new Error(`Не удалось обработать аренду: ${errors.length} курьеров`);
     return due.size;
   }
-  return {get, save, chargeOne, chargeDue};
+  return {get, save, chargeOne, chargeDue, requireAdmin};
 }

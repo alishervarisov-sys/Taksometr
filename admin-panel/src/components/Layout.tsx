@@ -30,6 +30,7 @@ import {
   EmojiEvents as TrophyIcon,
   SystemUpdate as SystemUpdateIcon,
   AutoAwesome as SmartDispatchIcon,
+  TwoWheeler as RentalIcon,
 } from '@mui/icons-material';
 
 const drawerWidth = 260;
@@ -49,6 +50,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
     { text: 'Курьеры', icon: <PeopleIcon />, path: '/couriers' },
+    { text: 'Аренда скутеров', icon: <RentalIcon />, path: '/rentals' },
     { text: 'График смен', icon: <CalendarIcon />, path: '/courier-schedule' },
     { text: 'Победитель месяца', icon: <TrophyIcon sx={{ color: '#FFC107' }} />, path: '/winner' },
     { text: 'Доставки', icon: <DeliveryIcon />, path: '/deliveries' },

@@ -64,6 +64,7 @@ Firebase project referenced by current configuration: `auva-70253`.
 | Commission/balance | Android `profile/OperationsScreen.kt` | admin `Commission.tsx`, backend functions containing `Commission`, `Balance`, or `Transaction` |
 | Courier top-up requests / low balance | Android `profile/ProfileViewModel.kt`, `ProfileScreen.kt` | `util/BalanceNotification.kt`, `service/ZaKiFirebaseMessagingService.kt`, backend `balance-service.ts`, admin `components/BalanceRequests.tsx` |
 | Daily scooter rental | admin `components/CourierRentalDialog.tsx` (Couriers), backend `courier-rental.ts` | Android `profile/ProfileScreen.kt`, `domain/model/User.kt`, `AuthRepositoryImpl.kt`, `OperationsScreen.kt`, `ZaKiFirebaseMessagingService.kt`, rules |
+| Rental debit reports / dashboard | admin `pages/Rentals.tsx` (`/rentals`), `components/RentalOverview.tsx` | backend `rental-reports.ts`, `getAdminRentalReport` / `getAdminRentalOverview`, `firestore.indexes.json` |
 | Courier localization (tg/ru/en) | Android `util/CourierStrings.kt`, `LocalizedText.kt`, `LocalizationManager.kt` | profile/operations/inbox/summary/schedule/Home screens, `MainActivity.kt`, `AuthRepositoryImpl.kt`, backend `courier-localization.ts`, `getCourierNotifications`, `sendPushToCourier` |
 | Admin compressed media and delivery sharing | `admin-panel/src/components/ChatSendDialogs.tsx`, `utils/chatMedia.ts` | `chat-delivery-share.ts`, `chat-content.ts`, Android `chat/ChatDeliveryMedia.kt` |
 | Admin city/group/direct chat | `admin-panel/src/pages/CourierChats.tsx` (`/chats`) | `firebase/functions/src/chat-admin.ts`, `chat-admin-access.ts`, existing chat rules/indexes |
@@ -220,6 +221,16 @@ Active routes/pages:
 
 - `/` → `Dashboard.tsx`
 - `/couriers` → `Couriers.tsx`
+  SMS courier deletion calls reviewer-protected `deleteRegisteredCourier`
+  (`courier-onboarding.ts`): atomically removes the profile, application and its
+  three photos, refuses active deliveries/chains, preserves order/financial
+  history and disables the old private identity/OTPs. Its phone is released;
+  a new SMS registration requires a new application/approval. Published on
+  2026-10-31: `deleteRegisteredCourier` revision 1 (ACTIVE; anonymous requests
+  rejected with 401 UNAUTHENTICATED) and admin bundle `index-DPv_67I_.js`, Hosting
+  version `cdd91e73e5636ba0`. Release evidence:
+  `.release/courier-deletion-2026-10-31/`. Existing Hosting files/config retained;
+  no production courier was deleted for verification.
   SMS applications are in `components/CourierApplications.tsx`: private reviewer
   Firebase Auth session, documents, approve/reject/reason, revision checks and
   explicit phone binding for old accounts. Legacy panel adminId does not grant
@@ -266,6 +277,17 @@ Active routes/pages:
 - `/map` → `MapView.tsx`
 - `/tracking` → `Tracking.tsx`
 - `/statistics` → `Statistics.tsx`
+  Dashboard and Statistics share `components/CourierPaymentsSummary.tsx`:
+  one live `transactions` subscription totals only `TOP_UP` rows explicitly
+  marked `PAID`, in integer cents. Dashboard shows today only; Statistics defaults
+  to today and uses its existing period/date selector. Calendar boundaries are in
+  Dushanbe (`utils/statisticsPeriod.ts`), with a shared clock for day rollover.
+  Both filter by payment date (`paidAt`, legacy fallback to status update or
+  creation time). Returning a top-up to `DEBT` removes it from these totals.
+  Published to admin Hosting on 2026-10-31: version `2850c7dceb5905bd`,
+  bundle `index-DQX64Qyj.js`. Release evidence is in
+  `.release/courier-payments-daily-2026-10-31/`; existing files and Hosting config
+  are preserved. No backend or installer update is needed for the web feature.
 - `/analytics` → `Analytics.tsx`
 - `/commission` → `Commission.tsx`
 - `/credentials` → `Credentials.tsx`
@@ -498,6 +520,33 @@ anonymous language changes return 401, the empty localized-inbox probe returns
 by verification; the updated app sets its own language after installation.
 
 Daily scooter rental (`courier-rental.ts`, published 2026-10-31):
+The admin `/rentals` section (`pages/Rentals.tsx`) reports balance debits, rather
+than cash received, with an inclusive Dushanbe date range (up to 366 days), optional
+courier filter, complete period sum/count and 50-row pagination. `createdAt`
+determines the period; `rentalDate` separately identifies catch-up rental days.
+Select any current courier to enable/edit/disable rental in the existing editor.
+`RentalOverviewProvider` shares one verified session and 60-second refresh across
+cached pages. Dashboard shows active rentals, current daily rates, today's and
+month-to-date debits, plus renters with negative general balances (not rental debt).
+`rental-reports.ts` exports `getAdminRentalReport` / `getAdminRentalOverview`, using
+the same private global grants as rental settings. Server REST sum/count queries
+keep Admin SDK 11 unchanged and use matching amount-inclusive indexes. Totals and
+pages share a Firestore readTime; changing filters starts a fresh report. The
+overview reads only projected courier directory fields and private rental configs.
+Functions `npm run test:rental-reports:emulator` covers authorization, cents,
+snapshot pagination/tied times, Dushanbe boundaries and read-only behavior in
+isolated `demo-zaki-rental-reports`. Admin `npm run test:rental` covers report and
+editor behavior, shared refresh, failures and session isolation;
+`npm run build -- --outDir ../.verification/rental-reports-admin` builds the web UI.
+Publication evidence is in ignored `.release/rental-reports-2026-10-31/`.
+Published 2026-10-31: both report callables are ACTIVE (Node 22) and reject
+anonymous requests with 401; both amount-inclusive transaction indexes are READY.
+Read-only production checks passed for all-courier and individual-courier report
+queries. Hosting version `d2f6a446fee9bc67` serves admin bundle
+`index-D61gn-N6.js`; existing Hosting config and download files are preserved.
+Browser fixture checks covered report/dashboard layout and enabling the rental
+editor for a courier without an active rental, including a 390px viewport.
+
 `getCourierRental` / `saveCourierRental` require Firebase Auth and a private enabled
 global `courierRentalAdmins/{uid}` grant, falling back to `courierReviewAdmins` only
 when no explicit rental grant exists. Legacy adminId/SUPER_ADMIN strings never grant
@@ -819,6 +868,10 @@ npm run build
 ```
 
 TypeScript plus Vite build is the main local web compilation check.
+`npm run test:courier-deletion` exercises SMS/legacy deletion, confirmation cancel,
+access/active-work failures, pending buttons and removal of successful rows.
+`npm run test:payments` checks shared live paid top-up totals, payment-date
+periods, status reversals, legacy timestamps, cents, cache/error states and cleanup.
 `npm run test:shortcuts` checks cached-page creation/history, keyboard layouts,
 input/modal protection, recording/conflicts, save/reload/failure, disable/reset/
 cancel, per-account isolation, cross-tab updates, corrupt storage, desktop binding
@@ -873,6 +926,9 @@ Queue transport/IAM and real-device push timing still need post-deploy checks.
 Balance workflow verification (same Cloud Functions directory):
 `npm run test:onboarding:emulator` tests OTP/auth/application/phone/review races and
 private rules in isolated `demo-zaki-onboarding`, with no real SMS or token signer.
+It also checks reviewer-only deletion, active-work refusal, concurrent retries,
+photo removal, preserved history, denial of old sessions/OTP/reapproval and fresh
+registration with the released phone number.
 Admin `npm run test:courier-applications` tests reviewer gating, reasons, conflicts,
 approval refresh and logout while passport data is loading.
 `npm run test:balance` covers competing approvals, duplicate retries, no credit

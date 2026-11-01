@@ -13,6 +13,7 @@ import { db, functions, storage } from '../firebase';
 import CourierDetailsDialog from '../components/CourierDetailsDialog';
 import CourierApplications from '../components/CourierApplications';
 import CourierRentalDialog from '../components/CourierRentalDialog';
+import { useRentalOverview } from '../components/RentalOverview';
 
 interface CouriersProps {
   adminId: string;
@@ -140,7 +141,13 @@ const TAJIKISTAN_CITIES = [
 ];
 
 const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
+  const rentalOverview = useRentalOverview();
   const [couriers, setCouriers] = useState<Courier[]>([]);
+  const currentRentals = React.useMemo(() => new Map(rentalOverview.data?.couriers.map(courier => [courier.id, courier]) || []), [rentalOverview.data]);
+  const displayedCouriers = couriers.map(courier => {
+    const rental = currentRentals.get(courier.id);
+    return rental ? { ...courier, rentalEnabled: rental.rentalEnabled, rentalDailyAmount: rental.dailyAmount, rentalDebitTime: rental.debitTime } : courier;
+  });
   const [detailsCourier, setDetailsCourier] = useState<Courier | null>(null);
   const [rentalCourier, setRentalCourier] = useState<Courier | null>(null);
   const [openDialog, setOpenDialog] = useState(false);
@@ -152,6 +159,7 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
   const [passportBack, setPassportBack] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [deletingCourierId, setDeletingCourierId] = useState<string | null>(null);
 
   // History dialog
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -271,13 +279,27 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
   };
 
   const handleDelete = async (courierId: string) => {
-    if (couriers.find(courier => courier.id === courierId)?.selfRegistered) {
-      alert('Для курьера, зарегистрированного по SMS, используйте блокировку: она сохраняет заявку и историю.');
-      return;
-    }
-    if (window.confirm('Удалить курьера?')) {
-      await deleteDoc(doc(db, 'users', courierId));
-      loadCouriers();
+    const courier = couriers.find(courier => courier.id === courierId);
+    if (!courier || deletingCourierId) return;
+    const message = courier.selfRegistered
+      ? 'Удалить курьера? Профиль, заявка и фотографии будут удалены, вход по SMS закрыт. История заказов и операций сохранится.'
+      : 'Удалить курьера?';
+    if (!window.confirm(message)) return;
+    setDeletingCourierId(courierId);
+    try {
+      if (courier.selfRegistered) {
+        await httpsCallable(functions, 'deleteRegisteredCourier')({ applicationId: courierId });
+      } else {
+        await deleteDoc(doc(db, 'users', courierId));
+      }
+      setCouriers(previous => previous.filter(item => item.id !== courierId));
+    } catch (err: any) {
+      const accessError = ['functions/unauthenticated', 'functions/permission-denied'].includes(err.code);
+      alert(accessError && courier.selfRegistered
+        ? 'Для удаления SMS-курьера войдите в учётную запись проверяющего в разделе заявок курьеров.'
+        : 'Ошибка удаления: ' + (err.message || 'Повторите попытку'));
+    } finally {
+      setDeletingCourierId(null);
     }
   };
 
@@ -501,7 +523,7 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
               </TableRow>
             </TableHead>
             <TableBody>
-              {couriers.map((courier) => (
+              {displayedCouriers.map((courier) => (
                 <TableRow key={courier.id} hover onClick={() => setDetailsCourier(courier)} sx={{ cursor: 'pointer' }}>
                   <TableCell>
                     <Button variant="text" onClick={(event) => {
@@ -548,7 +570,7 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
                     <IconButton onClick={() => handleToggleBlock(courier)} color={courier.isBlocked ? 'success' : 'warning'} title={courier.isBlocked ? 'Разблокировать' : 'Заблокировать'}>
                       <Block />
                     </IconButton>
-                    <IconButton onClick={() => handleDelete(courier.id)} color="error" title="Удалить">
+                    <IconButton onClick={() => handleDelete(courier.id)} disabled={deletingCourierId !== null} color="error" title="Удалить">
                       <Delete />
                     </IconButton>
                   </TableCell>
@@ -908,7 +930,7 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
         </DialogActions>
       </Dialog>
       {rentalCourier && <CourierRentalDialog courier={rentalCourier}
-        onClose={() => setRentalCourier(null)} onSaved={() => { void loadCouriers(); }} />}
+        onClose={() => setRentalCourier(null)} onSaved={() => { void loadCouriers(); void rentalOverview.refresh(); }} />}
     </Box>
   );
 };

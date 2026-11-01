@@ -15,6 +15,8 @@ import { WorkOutline as OnShiftIcon } from '@mui/icons-material';
 import { httpsCallable } from 'firebase/functions';
 import { collection, getDocs, query, where, onSnapshot } from 'firebase/firestore';
 import { db, functions } from '../firebase';
+import { RentalDashboardCard } from '../components/RentalOverview';
+import { CourierPaymentsSummary } from '../components/CourierPaymentsSummary';
 
 interface DashboardProps {
   adminId: string;
@@ -295,6 +297,9 @@ const Dashboard: React.FC<DashboardProps> = ({ adminId }) => {
           </Grid>
         ))}
       </Grid>
+
+      <CourierPaymentsSummary />
+      <RentalDashboardCard />
 
       {/* Couriers currently on shift */}
       <Card sx={{ mt: 3 }}>

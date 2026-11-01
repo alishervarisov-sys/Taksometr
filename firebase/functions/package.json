@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Cloud Functions for ZaKi Taksometr",
   "scripts": {
+    "test:rental-reports:emulator": "npm run build && firebase emulators:exec --only firestore --project demo-zaki-rental-reports --config ../confirmation-test.firebase.json \"node lib/rental-reports-emulator-test.js\"",
     "test:localization": "npm run build && node lib/courier-localization-self-test.js",
     "test:rental:emulator": "npm run build && firebase emulators:exec --only firestore --project demo-zaki-rental --config ../confirmation-test.firebase.json \"node lib/courier-rental-emulator-test.js\"",
     "test:schedule:emulator": "npm run build && firebase emulators:exec --only firestore --project demo-zaki-schedule --config ../confirmation-test.firebase.json \"node lib/courier-schedule-emulator-test.js\"",
