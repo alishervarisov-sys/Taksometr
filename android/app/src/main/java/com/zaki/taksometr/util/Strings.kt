@@ -399,9 +399,9 @@ object Strings {
     // Accepted orders on the courier home screen.
     val acceptedOrders = mapOf("tg" to "Фармоишҳои қабулшуда", "ru" to "Принятые заказы", "en" to "Accepted orders")
     val orderCapacityHint = mapOf(
-        "tg" to "Барои қабули фармоиши нав, яке аз фармоишҳои қабулшударо анҷом диҳед.",
-        "ru" to "Чтобы принять новый заказ, завершите один из принятых.",
-        "en" to "Complete an accepted order before accepting another."
+        "tg" to "Шумораи фармоишҳои фаъол ба ҳадди иҷозат расид. Аввал фармоишҳои қабулшударо анҷом диҳед.",
+        "ru" to "Достигнут лимит активных заказов. Сначала завершите принятые заказы.",
+        "en" to "You've reached your active order limit. Finish existing orders before taking another."
     )
     val acceptedOrder = mapOf("tg" to "Фармоиш", "ru" to "Заказ", "en" to "Order")
     val openAcceptedOrder = mapOf("tg" to "Кушодани фармоиш", "ru" to "Открыть заказ", "en" to "Open order")

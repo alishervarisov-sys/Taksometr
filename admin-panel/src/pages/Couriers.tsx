@@ -34,6 +34,7 @@ interface Courier {
   rentalEnabled?: boolean;
   rentalDailyAmount?: number;
   rentalDebitTime?: string;
+  activeOrderLimit?: 1 | 2;
   createdAt: number;
 }
 
@@ -150,6 +151,10 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
   });
   const [detailsCourier, setDetailsCourier] = useState<Courier | null>(null);
   const [rentalCourier, setRentalCourier] = useState<Courier | null>(null);
+  const [limitCourier, setLimitCourier] = useState<Courier | null>(null);
+  const [orderLimit, setOrderLimit] = useState<1 | 2>(2);
+  const [limitSaving, setLimitSaving] = useState(false);
+  const [limitError, setLimitError] = useState('');
   const [openDialog, setOpenDialog] = useState(false);
   const [newCourier, setNewCourier] = useState({
     name: '', surname: '', birthYear: '', city: '', phone: '', login: '', password: ''
@@ -443,6 +448,28 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
     setEditOpen(true);
   };
 
+  const saveOrderLimit = async () => {
+    if (!limitCourier || limitSaving) return;
+    setLimitSaving(true);
+    setLimitError('');
+    try {
+      await httpsCallable(functions, 'setCourierActiveOrderLimit')({
+        courierId: limitCourier.id, activeOrderLimit: orderLimit,
+      });
+      setCouriers(previous => previous.map(courier => courier.id === limitCourier.id
+        ? { ...courier, activeOrderLimit: orderLimit }
+        : courier));
+      setLimitCourier(null);
+    } catch (failure: unknown) {
+      const code = (failure as { code?: string })?.code;
+      setLimitError(code === 'functions/unauthenticated' || code === 'functions/permission-denied'
+        ? 'Войдите в учётную запись администратора в разделе «Заявки новых курьеров» и повторите.'
+        : failure instanceof Error ? failure.message : 'Не удалось сохранить лимит');
+    } finally {
+      setLimitSaving(false);
+    }
+  };
+
   const handleUpdateCourier = async () => {
     if (!editingCourier || !editData.name) {
       setEditError('Имя обязательно');
@@ -553,6 +580,13 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
                     )}
                   </TableCell>
                   <TableCell onClick={(event) => event.stopPropagation()}>
+                    <Button size="small" onClick={() => {
+                      setOrderLimit(courier.activeOrderLimit === 1 ? 1 : 2);
+                      setLimitError('');
+                      setLimitCourier(courier);
+                    }} aria-label={`Лимит заказов курьера ${courier.name} ${courier.surname || ''}`}>
+                      Лимит заказов: {courier.activeOrderLimit === 1 ? 1 : 2}
+                    </Button>
                     <Button size="small" onClick={() => setRentalCourier(courier)}
                       title={courier.rentalEnabled ? `${formatCost(courier.rentalDailyAmount || 0)} в день, ${courier.rentalDebitTime} (Душанбе)` : 'Настроить ежедневную аренду скутера'}
                       color={courier.rentalEnabled ? 'success' : 'primary'}>
@@ -929,6 +963,27 @@ const Couriers: React.FC<CouriersProps> = ({ adminId }) => {
           </Button>
         </DialogActions>
       </Dialog>
+      {limitCourier && <Dialog open onClose={limitSaving ? undefined : () => setLimitCourier(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Лимит заказов — {limitCourier.name} {limitCourier.surname}</DialogTitle>
+        <DialogContent>
+          <TextField select fullWidth margin="dense" label="Активных заказов одновременно"
+            value={orderLimit} onChange={event => setOrderLimit(Number(event.target.value) === 1 ? 1 : 2)}
+            disabled={limitSaving}>
+            <MenuItem value={1}>1 заказ</MenuItem>
+            <MenuItem value={2}>2 заказа</MenuItem>
+          </TextField>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            При снижении лимита курьер сможет завершить уже принятые заказы.
+          </Typography>
+          {limitError && <Alert severity="error" sx={{ mt: 2 }}>{limitError}</Alert>}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setLimitCourier(null)} disabled={limitSaving}>Отмена</Button>
+          <Button variant="contained" onClick={saveOrderLimit} disabled={limitSaving}>
+            {limitSaving ? 'Сохранение…' : 'Сохранить'}
+          </Button>
+        </DialogActions>
+      </Dialog>}
       {rentalCourier && <CourierRentalDialog courier={rentalCourier}
         onClose={() => setRentalCourier(null)} onSaved={() => { void loadCouriers(); void rentalOverview.refresh(); }} />}
     </Box>

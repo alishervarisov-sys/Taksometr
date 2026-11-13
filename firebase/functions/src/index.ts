@@ -20,7 +20,7 @@ import {createAdminPushService} from "./admin-push";
 import {createOperationsService} from "./operations-service";
 import {createShiftService} from "./shift-service";
 import {createCourierScheduleService} from "./courier-schedule";
-import {MAX_CONCURRENT_DELIVERIES, reserveCourierWork} from "./courier-capacity";
+import {courierActiveOrderLimit, reserveCourierWork} from "./courier-capacity";
 import {createCourierOnboarding, courierPhone} from "./courier-onboarding";
 import {confirmationOptions, createDeliveryWithConfirmation, confirmationSmsSuffix, verifyDeliveryConfirmation, requireConfirmedDelivery} from "./delivery-confirmation";
 
@@ -225,6 +225,7 @@ export const getCourierApplications = functions.https.onCall(courierOnboarding.l
 export const getCourierApplicationDetails = functions.https.onCall(courierOnboarding.detail);
 export const reviewCourierApplication = functions.https.onCall(courierOnboarding.review);
 export const verifyCourierReviewer = functions.https.onCall(courierOnboarding.reviewerSession);
+export const setCourierActiveOrderLimit = functions.https.onCall(courierOnboarding.setActiveOrderLimit);
 export const manageRegisteredCourier = functions.https.onCall(courierOnboarding.manage);
 export const deleteRegisteredCourier = functions.https.onCall(courierOnboarding.remove);
 export const bindCourierLoginPhone = functions.https.onCall(courierOnboarding.bindPhone);
@@ -1514,7 +1515,7 @@ export const adminCreateMarketplaceDelivery = functions.https.onCall(async (data
       .where("courierId", "==", courierId)
       .where("status", "==", "IN_PROGRESS")
       .get();
-    if (activeDeliveries.size >= MAX_CONCURRENT_DELIVERIES) {
+    if (activeDeliveries.size >= courierActiveOrderLimit(courierData.activeOrderLimit)) {
       throw new functions.https.HttpsError(
         "already-exists",
         "У курьера уже максимум активных заказов"

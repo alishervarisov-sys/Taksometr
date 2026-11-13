@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import * as functions from "firebase-functions";
 import {createHash, randomBytes, randomInt, randomUUID, timingSafeEqual} from "crypto";
 import {parseConfirmationPhoto} from "./delivery-confirmation";
+import {isActiveOrderLimit} from "./courier-capacity";
 
 type Context = functions.https.CallableContext;
 type Dependencies = {
@@ -271,6 +272,23 @@ export function createCourierOnboarding(db: admin.firestore.Firestore, deps: Dep
     await reviewer(context);
     return {success: true};
   }
+  async function setActiveOrderLimit(data: any, context: Context) {
+    await reviewer(context);
+    const {courierId, activeOrderLimit} = data ?? {};
+    if (typeof courierId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(courierId)) {
+      return fail("invalid-argument", "Выберите курьера");
+    }
+    if (!isActiveOrderLimit(activeOrderLimit)) {
+      return fail("invalid-argument", "Лимит должен быть равен 1 или 2");
+    }
+    const ref = db.doc(`users/${courierId}`);
+    await db.runTransaction(async tx => {
+      const user = await tx.get(ref);
+      if (!user.exists || user.get("role") !== "COURIER") return fail("not-found", "Курьер не найден");
+      tx.update(ref, {activeOrderLimit});
+    });
+    return {activeOrderLimit};
+  }
   async function manage(data: any, context: Context) {
     await reviewer(context);
     const id = applicationId(data);
@@ -336,5 +354,6 @@ export function createCourierOnboarding(db: admin.firestore.Firestore, deps: Dep
     });
     return {success: true};
   }
-  return {requestCode, verifyCode, getState, savePhoto, submit, list, detail, review, reviewerSession, manage, remove, bindPhone};
+  return {requestCode, verifyCode, getState, savePhoto, submit, list, detail, review, reviewerSession,
+    setActiveOrderLimit, manage, remove, bindPhone};
 }

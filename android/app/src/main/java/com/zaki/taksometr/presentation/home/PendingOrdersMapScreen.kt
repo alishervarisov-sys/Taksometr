@@ -40,6 +40,8 @@ import com.zaki.taksometr.domain.model.GeoPoint
 import com.zaki.taksometr.presentation.components.SwipeToAcceptButton
 import com.zaki.taksometr.presentation.theme.AccentBlue
 import com.zaki.taksometr.presentation.theme.AccentGreen
+import com.zaki.taksometr.util.Strings
+import com.zaki.taksometr.util.str
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -298,6 +300,7 @@ fun PendingOrdersMapScreen(
                     orderNumber = selectedIndex + 1,
                     totalOrders = orders.size,
                     isAccepting = state.isAcceptingMarketplaceOrder,
+                    canAccept = state.canAcceptOrder,
                     onPrevious = {
                         if (orders.isNotEmpty()) {
                             selectedOrderId = orders[(selectedIndex - 1 + orders.size) % orders.size].id
@@ -323,6 +326,7 @@ private fun PendingMapOrderCard(
     orderNumber: Int,
     totalOrders: Int,
     isAccepting: Boolean,
+    canAccept: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onAccept: () -> Unit
@@ -421,7 +425,11 @@ private fun PendingMapOrderCard(
             }
 
             Spacer(Modifier.height(14.dp))
-            SwipeToAcceptButton(isAccepting = isAccepting, onAccept = onAccept)
+            if (canAccept) {
+                SwipeToAcceptButton(isAccepting = isAccepting, onAccept = onAccept)
+            } else {
+                Text(str(Strings.orderCapacityHint), style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 text = "Время и расстояние рассчитаны приблизительно до точки забора",
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),

@@ -11,6 +11,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Source
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.zaki.taksometr.data.local.dao.DeliveryDao
 import com.zaki.taksometr.data.local.dao.PendingCompletionDao
 import com.zaki.taksometr.data.local.dao.PendingOperationDao
@@ -28,8 +29,10 @@ import com.zaki.taksometr.domain.repository.TodayStats
 import com.zaki.taksometr.service.CompletionSyncWorker
 import com.zaki.taksometr.service.OperationSyncWorker
 import com.zaki.taksometr.util.Constants
+import com.zaki.taksometr.util.LocalizationManager
 import com.zaki.taksometr.util.LocationUtils
 import com.zaki.taksometr.util.Resource
+import com.zaki.taksometr.util.Strings
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +49,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.util.*
 import javax.inject.Inject
@@ -63,6 +68,15 @@ class DeliveryRepositoryImpl @Inject constructor(
     private val tariffRepository: TariffRepository,
     private val prefs: SharedPreferences
 ) : DeliveryRepository {
+
+    private val offlineCreateMutex = Mutex()
+
+    private fun orderLimitMessage(): String =
+        Strings.orderCapacityHint.getValue(LocalizationManager.getCurrentLanguage(prefs).code)
+
+    private fun isOrderLimitError(error: Exception): Boolean =
+        error is FirebaseFunctionsException &&
+            (error.details as? Map<*, *>)?.get("reason") == "ACTIVE_ORDER_LIMIT"
 
     /** True when the device currently has a usable (validated) internet connection. */
     private fun isNetworkAvailable(): Boolean {
@@ -166,6 +180,7 @@ class DeliveryRepositoryImpl @Inject constructor(
             Resource.Success(delivery)
         } catch (e: Exception) {
             android.util.Log.e("DeliveryRepo", "Error creating delivery", e)
+            if (isOrderLimitError(e)) return Resource.Error(orderLimitMessage())
             // Connectivity dropped mid-call — fall back to the offline path so
             // the courier can still start the meter right away.
             if (!isNetworkAvailable()) {
@@ -186,7 +201,19 @@ class DeliveryRepositoryImpl @Inject constructor(
     private suspend fun createDeliveryOffline(
         clientPhone: String,
         deliveryType: String
-    ): Resource<Delivery> {
+    ): Resource<Delivery> = offlineCreateMutex.withLock {
+        val courierId = userId
+        val activeOrderLimit = try {
+            firestore.collection(Constants.COLLECTION_USERS).document(courierId)
+                .get(Source.CACHE).await().activeOrderLimit()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            Constants.MAX_CONCURRENT_DELIVERIES
+        }
+        if (deliveryDao.getActiveDeliveriesSync(courierId).size >= activeOrderLimit) {
+            return@withLock Resource.Error(orderLimitMessage())
+        }
         val deliveryId = UUID.randomUUID().toString()
         val courierName = prefs.getString(Constants.PREF_USER_NAME, "") ?: ""
 
@@ -206,7 +233,7 @@ class DeliveryRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
         val delivery = Delivery(
             id = deliveryId,
-            courierId = userId,
+            courierId = courierId,
             courierName = courierName,
             clientPhone = clientPhone,
             status = DeliveryStatus.IN_PROGRESS,
@@ -234,7 +261,7 @@ class DeliveryRepositoryImpl @Inject constructor(
         OperationSyncWorker.schedule(context)
 
         android.util.Log.w("DeliveryRepo", "Created delivery OFFLINE: $deliveryId (queued for sync)")
-        return Resource.Success(delivery)
+        Resource.Success(delivery)
     }
 
     override suspend fun getFixedDeliveryTypes(): Resource<Map<String, Double>> {
@@ -1084,7 +1111,7 @@ class DeliveryRepositoryImpl @Inject constructor(
                 is Resource.Loading -> Resource.Error("Не удалось загрузить принятый заказ")
             }
         } catch (e: Exception) {
-            Resource.Error("Ошибка принятия заказа: ${e.localizedMessage}")
+            Resource.Error(if (isOrderLimitError(e)) orderLimitMessage() else "Ошибка принятия заказа: ${e.localizedMessage}")
         }
     }
 

@@ -553,6 +553,7 @@ fun HomeScreen(
 
             Button(
                 onClick = { viewModel.showDeliveryTypeDialog() },
+                enabled = state.canAcceptOrder,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(54.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -627,7 +628,7 @@ fun HomeScreen(
                         PendingOrderCard(
                             pending = pending,
                             isAccepting = state.isAcceptingMarketplaceOrder,
-                            canAccept = state.activeCount < Constants.MAX_CONCURRENT_DELIVERIES,
+                            canAccept = state.canAcceptOrder,
                             onAccept = { viewModel.acceptPendingMarketplaceOrder(pending.id) },
                             onDecline = { viewModel.declineSmartDispatchOffer(pending.id) }
                         )
@@ -796,6 +797,9 @@ fun HomeScreen(
                         ),
                         shape = RoundedCornerShape(12.dp)
                     )
+                    if (!state.canAcceptOrder) {
+                        Text(str(Strings.orderCapacityHint), modifier = Modifier.padding(top = 8.dp))
+                    }
                     if (state.error != null) {
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -811,7 +815,7 @@ fun HomeScreen(
                     onClick = {
                         viewModel.startDelivery()
                     },
-                    enabled = !state.isStartingDelivery
+                    enabled = !state.isStartingDelivery && state.canAcceptOrder
                 ) {
                     if (state.isStartingDelivery) {
                         CircularProgressIndicator(

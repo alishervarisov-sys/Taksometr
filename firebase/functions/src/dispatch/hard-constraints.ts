@@ -1,5 +1,5 @@
 import {DispatchConfig, GeoPoint} from "./contracts";
-import {MAX_CONCURRENT_DELIVERIES} from "../courier-capacity";
+import {courierActiveOrderLimit} from "../courier-capacity";
 
 export type DispatchWorkload = {activeChain?: boolean; reservedUntil?: number};
 
@@ -30,7 +30,7 @@ export function hardConstraintFailure(
   if (attemptedCourierIds.has(courier.id)) return "ALREADY_ATTEMPTED";
   if (!validLocation(courier.lastLocation)) return "MISSING_GPS";
   if (now - courier.lastLocation.timestamp > config.maxGpsAgeSeconds * 1000) return "STALE_GPS";
-  if (activeOrders >= Math.min(config.maxActiveOrdersPerCourier, MAX_CONCURRENT_DELIVERIES)) return "MAX_ACTIVE_ORDERS";
+  if (activeOrders >= Math.min(config.maxActiveOrdersPerCourier, courierActiveOrderLimit(courier.activeOrderLimit))) return "MAX_ACTIVE_ORDERS";
   if (order.requiredVehicleType && courier.vehicleType !== order.requiredVehicleType) return "VEHICLE_MISMATCH";
   if (Array.isArray(courier.allowedH3Cells) && order.pickupH3Cell && !courier.allowedH3Cells.includes(order.pickupH3Cell)) return "OUTSIDE_ALLOWED_ZONE";
   if (order.status !== "PENDING" || order.orderKind !== "MARKETPLACE") return "ORDER_UNAVAILABLE";

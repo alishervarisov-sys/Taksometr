@@ -11,6 +11,7 @@ import com.zaki.taksometr.data.local.dao.RoutePointDao
 import com.zaki.taksometr.domain.model.Delivery
 import com.zaki.taksometr.domain.model.DeliveryStatus
 import com.zaki.taksometr.domain.model.GeoPoint
+import com.zaki.taksometr.domain.repository.AuthRepository
 import com.zaki.taksometr.domain.repository.DeliveryRepository
 import com.zaki.taksometr.domain.repository.TariffRepository
 import com.zaki.taksometr.service.LocationTrackingService
@@ -56,6 +57,7 @@ data class ActiveDeliveryState(
     // The other active order (paused) when the courier is handling two at once.
     val pausedDelivery: Delivery? = null,
     val activeCount: Int = 0,
+    val activeOrderLimit: Int = Constants.MAX_CONCURRENT_DELIVERIES,
     // A new marketplace order that can be accepted as a second order.
     val pendingOrder: PendingOrderInfo? = null,
     val isSwitching: Boolean = false,
@@ -70,12 +72,13 @@ data class ActiveDeliveryState(
     val error: String? = null
 ) {
     val canAcceptMore: Boolean
-        get() = activeCount in 1 until Constants.MAX_CONCURRENT_DELIVERIES
+        get() = activeCount in 1 until activeOrderLimit
 }
 
 @HiltViewModel
 class ActiveDeliveryViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val authRepository: AuthRepository,
     private val deliveryRepository: DeliveryRepository,
     private val tariffRepository: TariffRepository,
     private val routePointDao: RoutePointDao,
@@ -105,6 +108,11 @@ class ActiveDeliveryViewModel @Inject constructor(
         observeLiveLocation()
         startTimer()
         observePendingOrders()
+        viewModelScope.launch {
+            authRepository.getCurrentUser().collect { user ->
+                _state.value = _state.value.copy(activeOrderLimit = user?.activeOrderLimit ?: Constants.MAX_CONCURRENT_DELIVERIES)
+            }
+        }
     }
 
     private fun log(msg: String) {
@@ -127,9 +135,7 @@ class ActiveDeliveryViewModel @Inject constructor(
                     delivery = current,
                     pausedDelivery = paused,
                     activeCount = list.size,
-                    isWaiting = current?.waitingStartedAt != null,
-                    // Hide the pending-order offer once the courier is at the limit.
-                    pendingOrder = if (list.size >= Constants.MAX_CONCURRENT_DELIVERIES) null else _state.value.pendingOrder
+                    isWaiting = current?.waitingStartedAt != null
                 )
                 // Refresh the pickup distance whenever the current order changes.
                 evaluatePickupGeofence(current, _state.value.currentLocation)
@@ -292,6 +298,7 @@ class ActiveDeliveryViewModel @Inject constructor(
 
     /** Accept a newly-offered marketplace order as a second (concurrent) order. */
     fun acceptPendingOrder(orderId: String) {
+        if (!_state.value.canAcceptMore || _state.value.isAcceptingOrder) return
         viewModelScope.launch {
             _state.value = _state.value.copy(isAcceptingOrder = true, error = null)
             when (val result = deliveryRepository.acceptMarketplaceDelivery(orderId)) {
@@ -425,11 +432,6 @@ class ActiveDeliveryViewModel @Inject constructor(
             .addSnapshotListener { snapshot, error ->
                 if (error != null) {
                     log("pending listener error: ${error.message}")
-                    return@addSnapshotListener
-                }
-                // Only offer a new order if the courier is below the concurrency limit.
-                if (_state.value.activeCount >= Constants.MAX_CONCURRENT_DELIVERIES) {
-                    _state.value = _state.value.copy(pendingOrder = null)
                     return@addSnapshotListener
                 }
                 val doc = snapshot?.documents?.firstOrNull { it.id != activeDeliveryId }

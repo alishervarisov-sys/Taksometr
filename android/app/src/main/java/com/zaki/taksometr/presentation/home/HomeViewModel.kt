@@ -94,7 +94,10 @@ data class HomeState(
     val isRefreshing: Boolean = false,
     val refreshError: HomeRefreshError? = null,
     val error: String? = null
-)
+) {
+    val canAcceptOrder: Boolean
+        get() = activeCount < (user?.activeOrderLimit ?: Constants.MAX_CONCURRENT_DELIVERIES)
+}
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -455,7 +458,7 @@ class HomeViewModel @Inject constructor(
 
     fun acceptPendingMarketplaceOrder(orderId: String) {
         if (_state.value.openingDeliveryId != null || _state.value.isAcceptingMarketplaceOrder) return
-        if (_state.value.activeCount >= Constants.MAX_CONCURRENT_DELIVERIES) return
+        if (!_state.value.canAcceptOrder) return
         val pending = _state.value.pendingMarketplaceOrders.firstOrNull { it.id == orderId } ?: return
         viewModelScope.launch {
             _state.value = _state.value.copy(isAcceptingMarketplaceOrder = true, error = null)
@@ -582,6 +585,7 @@ class HomeViewModel @Inject constructor(
     }
 
     fun startDelivery() {
+        if (!_state.value.canAcceptOrder || _state.value.isStartingDelivery) return
         val phone = _state.value.clientPhone
         if (phone.isBlank()) {
             _state.value = _state.value.copy(error = "Введите номер телефона клиента")

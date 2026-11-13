@@ -38,6 +38,8 @@ async function run(): Promise<void> {
   assert.strictEqual(failure({}, 0, {activeChain: true}), "ACTIVE_CHAIN");
   assert.strictEqual(failure({}, 0, {reservedUntil: now + 1}), "COURIER_RESERVED");
   assert.strictEqual(failure({}, 0, {reservedUntil: now}), null);
+  assert.strictEqual(failure({activeOrderLimit: 1}, 1), "MAX_ACTIVE_ORDERS");
+  assert.strictEqual(failure({activeOrderLimit: 2}, 1), null);
   assert.strictEqual(hardConstraintFailure(courier, order, new Set(), 2, now,
     {...DEFAULT_DISPATCH_CONFIG, maxActiveOrdersPerCourier: 20}), "MAX_ACTIVE_ORDERS");
 

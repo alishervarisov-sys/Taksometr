@@ -85,7 +85,8 @@ service cloud.firestore {
       allow create: if false; // Only via Cloud Functions
       allow update: if !request.resource.data.diff(resource.data).affectedKeys()
         .hasAny(['activeShiftSessionId', 'shiftTrackingSince', 'selfRegistered', 'onboardingStatus',
-          'rentalEnabled', 'rentalDailyAmount', 'rentalDebitTime', 'rentalNextDebitAt', 'rentalLastDebitAt', 'preferredLanguage'])
+          'rentalEnabled', 'rentalDailyAmount', 'rentalDebitTime', 'rentalNextDebitAt', 'rentalLastDebitAt',
+          'preferredLanguage', 'activeOrderLimit'])
         && (resource.data.get('selfRegistered', false) != true ||
           (request.auth != null && request.auth.uid == userId &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([

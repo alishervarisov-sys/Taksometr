@@ -4,6 +4,14 @@ import {https} from "firebase-functions";
 // Keep in sync with Android's Constants.MAX_CONCURRENT_DELIVERIES.
 export const MAX_CONCURRENT_DELIVERIES = 2;
 
+export function isActiveOrderLimit(value: unknown): value is 1 | 2 {
+  return value === 1 || value === 2;
+}
+
+export function courierActiveOrderLimit(value: unknown): number {
+  return isActiveOrderLimit(value) ? value : MAX_CONCURRENT_DELIVERIES;
+}
+
 /**
  * Must be the last read in a transaction that starts/assigns courier work.
  * Every admission writes the same server-only courier document, including
@@ -33,12 +41,14 @@ export async function reserveCourierWork(
   const liveOffer = Number(lock.get("dispatchOfferExpiresAt") || 0) > Date.now();
   const reservedSlots = !ownOffer && liveOffer ? 1 : 0;
   const offerCapacity = Number(lock.get("dispatchOfferCapacity"));
+  const courierLimit = courierActiveOrderLimit(courier.get("activeOrderLimit"));
   const capacity = liveOffer && Number.isFinite(offerCapacity) && offerCapacity >= 1
-    ? Math.min(MAX_CONCURRENT_DELIVERIES, offerCapacity) : MAX_CONCURRENT_DELIVERIES;
+    ? Math.min(courierLimit, offerCapacity) : courierLimit;
   if (kind === "CHAIN" ? activeCount + reservedSlots > 0 : activeCount + reservedSlots >= capacity) {
     throw new https.HttpsError("already-exists", kind === "CHAIN"
       ? "Courier already has an active delivery"
-      : "Courier already has the maximum number of active deliveries");
+      : "Courier already has the maximum number of active deliveries",
+    kind === "DELIVERY" ? {reason: "ACTIVE_ORDER_LIMIT"} : undefined);
   }
   const activeChains = await transaction.get(db.collection("delivery_chains")
     .where("courierId", "==", courierId)

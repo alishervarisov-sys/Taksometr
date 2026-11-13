@@ -3,6 +3,7 @@ package com.zaki.taksometr.data.repository
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.messaging.FirebaseMessaging
@@ -20,6 +21,9 @@ import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+
+internal fun DocumentSnapshot.activeOrderLimit(): Int =
+    if ((get("activeOrderLimit") as? Number)?.toDouble() == 1.0) 1 else Constants.MAX_CONCURRENT_DELIVERIES
 
 @Singleton
 class AuthRepositoryImpl @Inject constructor(
@@ -69,7 +73,8 @@ class AuthRepositoryImpl @Inject constructor(
                 rentalDebitTime = doc.getString("rentalDebitTime") ?: "",
                 rentalNextDebitAt = doc.getLong("rentalNextDebitAt") ?: 0L,
                 rentalLastDebitAt = doc.getLong("rentalLastDebitAt") ?: 0L,
-                preferredLanguage = doc.getString("preferredLanguage").orEmpty()
+                preferredLanguage = doc.getString("preferredLanguage").orEmpty(),
+                activeOrderLimit = doc.activeOrderLimit()
             )
 
             if (user.isBlocked) {
@@ -126,7 +131,8 @@ class AuthRepositoryImpl @Inject constructor(
                 rentalDebitTime = doc.getString("rentalDebitTime") ?: "",
                 rentalNextDebitAt = doc.getLong("rentalNextDebitAt") ?: 0L,
                 rentalLastDebitAt = doc.getLong("rentalLastDebitAt") ?: 0L,
-                preferredLanguage = doc.getString("preferredLanguage").orEmpty()
+                preferredLanguage = doc.getString("preferredLanguage").orEmpty(),
+                activeOrderLimit = doc.activeOrderLimit()
             )
             prefs.edit().putString(Constants.PREF_USER_ID, uid).putString(Constants.PREF_USER_NAME, user.name)
                 .putString(Constants.PREF_USER_ROLE, UserRole.COURIER.name).putBoolean(Constants.PREF_IS_LOGGED_IN, true)
@@ -208,7 +214,8 @@ class AuthRepositoryImpl @Inject constructor(
                     rentalDebitTime = snapshot.getString("rentalDebitTime") ?: "",
                     rentalNextDebitAt = snapshot.getLong("rentalNextDebitAt") ?: 0L,
                     rentalLastDebitAt = snapshot.getLong("rentalLastDebitAt") ?: 0L,
-                    preferredLanguage = snapshot.getString("preferredLanguage").orEmpty()
+                    preferredLanguage = snapshot.getString("preferredLanguage").orEmpty(),
+                    activeOrderLimit = snapshot.activeOrderLimit()
                 )
                 // Keep the shift-flag mirror in sync (covers admin-side changes).
                 prefs.edit().putBoolean(Constants.PREF_IS_ON_SHIFT, user.isOnShift).apply()

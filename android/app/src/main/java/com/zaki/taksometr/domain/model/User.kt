@@ -1,5 +1,7 @@
 package com.zaki.taksometr.domain.model
 
+import com.zaki.taksometr.util.Constants
+
 data class User(
     val id: String = "",
     val login: String = "",
@@ -37,7 +39,8 @@ data class User(
     val rentalDebitTime: String = "",
     val rentalNextDebitAt: Long = 0L,
     val rentalLastDebitAt: Long = 0L,
-    val preferredLanguage: String = ""
+    val preferredLanguage: String = "",
+    val activeOrderLimit: Int = Constants.MAX_CONCURRENT_DELIVERIES
 )
 
 enum class UserRole {

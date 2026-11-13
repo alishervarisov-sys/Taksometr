@@ -440,7 +440,16 @@ playback, polls/moderation and FCM remain manual checks in `CHAT_CHECKLIST.md`.
 server-only `courierWorkLocks/{courierId}` documents. Creating, accepting,
 assigning, reassigning or editing an assignment and both chain-start endpoints
 check current active deliveries/chains in the same transaction as admission.
-The limit remains two deliveries, with chains mutually exclusive with deliveries.
+The Couriers page sets a per-courier limit of one or two active deliveries
+through `setCourierActiveOrderLimit`. Only a verified courier administrator can
+change `users/{courierId}.activeOrderLimit`. Profiles without the field use two.
+Admission and Smart Dispatch use the current limit. Lowering it preserves active
+deliveries and blocks new ones until the count drops below the limit. Chains are
+mutually exclusive with deliveries. Android reads the limit from the courier
+profile for offer acceptance and uses the cached profile for offline creation.
+Published on 2026-11-13: 14 Cloud Functions, Firestore rules and the admin
+Hosting version `e9922530bda6f70d`. All 15 installer links were verified.
+Deployment evidence is in `.release/courier-limit-2026-11-13/`.
 Completion/cancellation needs no counter repair: capacity comes from actual orders.
 Delivery creation and lifecycle/assignment fields are Function-only; direct
 Firestore updates allow only Android route points and live meter fields
@@ -1134,7 +1143,19 @@ Build, 32 JVM tests, release lint and signature/ZIP checks passed; details and h
 in `android/play/verification.md`. Console upload remains blocked as recorded in
 `android/play/console-status.md`; this is a prepared bundle, not a published release.
 
-Latest prepared Play bundle: **1.10.22 / code 44**, 2026-10-31,
+Latest prepared Play bundle: **1.10.24 / code 46**, 2026-11-13,
+`.release/google-play-1.10.24/ZaKi-Courier-1.10.24-play.aab`. Courier screens
+use the per-courier active order limit. All 43 release JVM tests, lintRelease
+(0 errors), upload signature, bundletool and ZIP/16 KiB validation passed.
+The user uploads the bundle and submits it for review.
+
+Previous prepared Play bundle: **1.10.23 / code 45**, 2026-11-12,
+`.release/google-play-1.10.23/ZaKi-Courier-1.10.23-play.aab`. Version bump for the
+first Production release. Existing upload certificate, all 43 release JVM tests,
+lintRelease (0 errors), bundletool validation and ZIP/16 KiB checks passed.
+The user uploads the AAB and submits it for review.
+
+Previous prepared Play bundle: **1.10.22 / code 44**, 2026-10-31,
 `.release/google-play-1.10.22/ZaKi-Courier-1.10.22-play.aab` (11,064,140 bytes),
 signed with the same Play upload key. Adds tg/ru/en localization of rental,
 balance/transfers, operations, inbox, summaries, timetable and Home system UI;

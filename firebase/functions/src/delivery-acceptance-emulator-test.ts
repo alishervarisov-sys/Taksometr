@@ -10,8 +10,8 @@ async function main(): Promise<void> {
   process.env.ZAKI_RASHOD_COMMISSION_URL = "";
   const api = await import("./index");
   const db = admin.firestore();
-  const invoke = (fn: unknown, data: unknown) =>
-    (fn as {run: (data: unknown, context: unknown) => Promise<any>}).run(data, {});
+  const invoke = (fn: unknown, data: unknown, context: unknown = {}) =>
+    (fn as {run: (data: unknown, context: unknown) => Promise<any>}).run(data, context);
   await db.doc("users/admin").set({role: "ADMIN"});
   let sequence = 0;
   const courier = async () => {
@@ -94,6 +94,30 @@ async function main(): Promise<void> {
   assert.strictEqual(await activeCount(empty), 2);
   assert.strictEqual((await db.doc(`courierWorkLocks/${empty}`).get()).get("revision"), 3);
   console.log("PASS: empty-capacity burst, cancellation, and editing at capacity");
+
+  const limited = await courier();
+  const updateLimit = (activeOrderLimit: unknown, uid?: string) => invoke(api.setCourierActiveOrderLimit,
+    {courierId: limited, activeOrderLimit}, uid ? {auth: {uid}} : {});
+  await db.doc("courierReviewAdmins/limit-admin").set({enabled: true});
+  await assert.rejects(updateLimit(1), {code: "unauthenticated"});
+  await assert.rejects(updateLimit(1, limited), {code: "permission-denied"});
+  await assert.rejects(updateLimit("1", "limit-admin"), {code: "invalid-argument"});
+  assert.deepStrictEqual(await updateLimit(1, "limit-admin"), {activeOrderLimit: 1});
+  const limitedOrders = await Promise.all([order([limited]), order([limited]), order([limited])]);
+  const limitedRace = await oneWinner(limitedOrders.slice(0, 2).map(id => accept(id, limited)), "already-exists");
+  const firstLimitedOrder = limitedOrders[limitedRace[0].status === "fulfilled" ? 0 : 1];
+  await assert.rejects(invoke(api.adminAssignOrderToCourier,
+    {adminId: "admin", courierId: limited, deliveryId: limitedOrders[2]}), {code: "already-exists"});
+  await updateLimit(2, "limit-admin");
+  await accept(limitedOrders[2], limited);
+  await updateLimit(1, "limit-admin");
+  assert.strictEqual(await activeCount(limited), 2, "Lowering the limit preserves accepted orders");
+  await invoke(api.cancelDelivery, {deliveryId: firstLimitedOrder, courierId: limited});
+  const remainingOffer = limitedOrders[limitedRace[0].status === "fulfilled" ? 1 : 0];
+  await assert.rejects(accept(remainingOffer, limited), {code: "already-exists"});
+  await invoke(api.cancelDelivery, {deliveryId: limitedOrders[2], courierId: limited});
+  await accept(remainingOffer, limited);
+  console.log("PASS: authorized courier limit, parallel acceptance, admin assignment, and lowering the limit");
 
   // Chains and deliveries are mutually exclusive and use the same admission lock.
   const items = [{id: "chain-item", clientPhone: "", orderNumber: "1", sequenceOrder: 1}];
@@ -240,6 +264,8 @@ async function main(): Promise<void> {
   assert.strictEqual(await guest("deliveries/forged-meter", {distanceMeters: {doubleValue: 1}}), 403);
   assert.strictEqual(await guest(`courierWorkLocks/${empty}`), 403);
   assert.strictEqual(await guest(`courierWorkLocks/${empty}`, {revision: {integerValue: "0"}}), 403);
+  assert.strictEqual(await guest(`users/${limited}?updateMask.fieldPaths=activeOrderLimit`,
+    {activeOrderLimit: {integerValue: "2"}}), 403);
   console.log("PASS: direct takeover/create/status/offer/lock writes denied; route and meter writes allowed");
   await admin.app().delete();
   console.log("Delivery acceptance, courier capacity and Firestore rules emulator checks passed");
