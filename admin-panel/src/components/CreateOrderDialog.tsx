@@ -221,11 +221,13 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
   };
 
   return (
-    <Dialog open onClose={closeCreateDialog} maxWidth="md" fullWidth>
+    <Dialog open onClose={closeCreateDialog} maxWidth="md" fullWidth sx={{
+      '& .MuiDialog-paper': { m: { xs: 1, sm: 3 }, width: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 48px)' }, maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 48px)' } },
+    }}>
       <DialogTitle>Создать заказ</DialogTitle>
       <DialogContent>
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
-          <Grid item xs={12} md={6}>
+          <Grid item xs={12} sm={6}>
             <ClientPhoneAutocomplete
               value={createForm.clientPhone}
               onInputChange={handleClientPhoneInput}
@@ -233,7 +235,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
               recentDeliveries={recentDeliveries}
             />
           </Grid>
-          <Grid item xs={12} md={6}><TextField fullWidth label="Комментарий" value={createForm.comment} onChange={(e) => setCreateForm(prev => ({ ...prev, comment: e.target.value }))} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth label="Комментарий" value={createForm.comment} onChange={(e) => setCreateForm(prev => ({ ...prev, comment: e.target.value }))} /></Grid>
           {(loadingClientAddresses || clientAddresses.length > 0) && (
             <Grid item xs={12}>
               <Box sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
@@ -322,7 +324,7 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
             )}
           </Grid>
           <Grid item xs={12}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ '& .MuiButton-root': { minHeight: 44 } }}>
               <Button variant={mapPickerMode === 'pickup' ? 'contained' : 'outlined'} onClick={() => setMapPickerMode('pickup')}>Выбрать точку "Откуда"</Button>
               <Button variant={mapPickerMode === 'destination' ? 'contained' : 'outlined'} onClick={() => setMapPickerMode('destination')}>Выбрать точку "Куда"</Button>
             </Stack>
@@ -338,8 +340,8 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
               recentDeliveries={recentDeliveries}
             />
           </Grid>
-          <Grid item xs={12} md={6}><TextField fullWidth label="Широта" value={createForm.pickupLat} onChange={(e) => setCreateForm(prev => ({ ...prev, pickupLat: e.target.value }))} /></Grid>
-          <Grid item xs={12} md={6}><TextField fullWidth label="Долгота" value={createForm.pickupLng} onChange={(e) => setCreateForm(prev => ({ ...prev, pickupLng: e.target.value }))} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth label="Широта" value={createForm.pickupLat} onChange={(e) => setCreateForm(prev => ({ ...prev, pickupLat: e.target.value }))} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth label="Долгота" value={createForm.pickupLng} onChange={(e) => setCreateForm(prev => ({ ...prev, pickupLng: e.target.value }))} /></Grid>
           <Grid item xs={12}><Divider>Куда (необязательно)</Divider></Grid>
           <Grid item xs={12}>
             <AddressAutocomplete
@@ -351,11 +353,11 @@ const CreateOrderDialog: React.FC<CreateOrderDialogProps> = ({
               recentDeliveries={recentDeliveries}
             />
           </Grid>
-          <Grid item xs={12} md={6}><TextField fullWidth label="Широта" value={createForm.destinationLat} onChange={(e) => setCreateForm(prev => ({ ...prev, destinationLat: e.target.value }))} /></Grid>
-          <Grid item xs={12} md={6}><TextField fullWidth label="Долгота" value={createForm.destinationLng} onChange={(e) => setCreateForm(prev => ({ ...prev, destinationLng: e.target.value }))} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth label="Широта" value={createForm.destinationLat} onChange={(e) => setCreateForm(prev => ({ ...prev, destinationLat: e.target.value }))} /></Grid>
+          <Grid item xs={12} sm={6}><TextField fullWidth label="Долгота" value={createForm.destinationLng} onChange={(e) => setCreateForm(prev => ({ ...prev, destinationLng: e.target.value }))} /></Grid>
         </Grid>
       </DialogContent>
-      <DialogActions>
+      <DialogActions sx={{ '& .MuiButton-root': { minHeight: 44 } }}>
         <Button onClick={closeCreateDialog} disabled={isCreatingOrder}>Отмена</Button>
         <Button variant="contained" onClick={handleCreateMarketplaceOrder} disabled={isCreatingOrder}>{isCreatingOrder ? 'Создание...' : 'Создать заказ'}</Button>
       </DialogActions>

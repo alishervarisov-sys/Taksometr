@@ -5,16 +5,18 @@ import {
   Box, Typography, Card, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Chip, TextField, InputAdornment, Dialog,
   DialogTitle, DialogContent, DialogActions, Button, Grid, Divider,
-  MenuItem, ToggleButtonGroup, ToggleButton, Stack, Alert, CircularProgress
+  MenuItem, ToggleButtonGroup, ToggleButton, Stack, Alert, CircularProgress, ButtonBase, useMediaQuery
 } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import {
   AddressAutocomplete, AddressSuggestion,
 } from '../components/OrderAutocomplete';
 import CreateOrderDialog from '../components/CreateOrderDialog';
+import { useCompactAdminLayout } from '../components/Layout';
 import { useOrderCreationShortcut, useShortcutBindings } from '../components/AdminShortcuts';
 import { formatShortcut } from '../utils/adminShortcuts';
 import { getSavedAddressPoint, saveAddressPoint } from '../utils/orderAddressPoints';
-import { ContentCopy, Edit, Search } from '@mui/icons-material';
+import { ChevronRight, ContentCopy, Edit, Search } from '@mui/icons-material';
 import { collection, getDocs, query, orderBy, limit, doc, getDoc, where, onSnapshot, startAfter, QueryDocumentSnapshot, DocumentData, QueryConstraint } from 'firebase/firestore';
 import { GoogleMap, useJsApiLoader, PolylineF, MarkerF } from '@react-google-maps/api';
 import { db, GOOGLE_MAPS_API_KEY, functions } from '../firebase';
@@ -74,6 +76,18 @@ interface PickupEta {
 type Period = 'all' | 'today' | 'yesterday' | 'week' | 'month' | 'year' | 'custom';
 type ReportType = 'commission' | 'earnings';
 
+const periodOptions: { value: Period; label: string }[] = [
+  { value: 'today', label: 'Сегодня' },
+  { value: 'yesterday', label: 'Вчера' },
+  { value: 'week', label: 'Неделя' },
+  { value: 'month', label: 'Месяц' },
+  { value: 'year', label: 'Год' },
+  { value: 'all', label: 'Все' },
+  { value: 'custom', label: 'От — До' },
+];
+
+const compactDeliveryColumns = 'repeat(3, minmax(0, 1fr)) minmax(85px, 0.8fr) 128px 24px';
+
 interface DeliveriesProps {
   adminId: string;
 }
@@ -122,6 +136,8 @@ function estimatePickupEta(
 }
 
 const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
+  const compactLayout = useCompactAdminLayout();
+  const fullScreenDialog = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
   const shortcutBindings = useShortcutBindings();
   const crm = useCrm();
   const location = useLocation();
@@ -772,6 +788,11 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
     const s = Math.floor(cost); const d = Math.round((cost - s) * 100);
     return d > 0 ? `${s.toLocaleString()}.${String(d).padStart(2, '0')} сомони` : `${s.toLocaleString()} сомони`;
   };
+  const formatDeliveryCost = (delivery: Delivery) => {
+    if (delivery.fixedPrice != null && delivery.fixedPrice > 0) return `${formatCost(delivery.fixedPrice)} (фикс.)`;
+    if (delivery.status === 'IN_PROGRESS' && !(delivery.cost > 0)) return `${formatCost(delivery.liveCost || 0)} (счётчик)`;
+    return formatCost(delivery.cost || 0);
+  };
   const deliveryTypeLabel = (type?: string) => {
     if (type === 'adminFixedPrice') return 'Фиксированная цена администратора';
     return deliveryTypeOptions.find(option => option.value === (type || 'default'))?.label || type || 'По счётчику';
@@ -802,11 +823,9 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h5" sx={{ fontWeight: 700 }}>Доставки</Typography>
-        <Stack direction="row" spacing={1}>
-          <Button variant="contained" title={shortcutBindings.newDelivery ? `Создать заказ (${formatShortcut(shortcutBindings.newDelivery)})` : 'Создать заказ'} onClick={() => setCreateOpen(true)}>Создать заказ</Button>
-        </Stack>
+      <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', mb: compactLayout ? 2 : 3 }}>
+        <Typography component="h1" variant="h5" sx={{ fontWeight: 700 }}>Доставки</Typography>
+        <Button variant="contained" sx={{ minHeight: 44 }} title={shortcutBindings.newDelivery ? `Создать заказ (${formatShortcut(shortcutBindings.newDelivery)})` : 'Создать заказ'} onClick={() => setCreateOpen(true)}>Создать заказ</Button>
       </Box>
 
       {problemDeliveries.length > 0 && (
@@ -814,7 +833,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
           <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1.5, color: 'error.main' }}>
             ⚠️ Найдено проблемных доставок: {problemDeliveries.length}
           </Typography>
-          <TableContainer sx={{ bgcolor: 'white', borderRadius: 2 }}>
+          <TableContainer tabIndex={0} role="region" aria-label="Проблемные доставки" sx={{ bgcolor: 'white', borderRadius: 2 }}>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -835,7 +854,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                       <TableCell>{formatDate(delivery.startTime)}</TableCell>
                       <TableCell><Chip label={formatDuration(delivery.startTime, null)} size="small" color="error" /></TableCell>
                       <TableCell><Chip label={problemText} size="small" color="warning" /></TableCell>
-                      <TableCell><Button size="small" variant="contained" color="error" onClick={() => handleFixProblemDelivery(delivery)}>Исправить</Button></TableCell>
+                      <TableCell><Button size="small" variant="contained" color="error" sx={{ minHeight: 44 }} onClick={() => handleFixProblemDelivery(delivery)}>Исправить</Button></TableCell>
                     </TableRow>
                   );
                 })}
@@ -845,31 +864,36 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
         </Card>
       )}
 
-      <Card sx={{ mb: 3, p: 2, bgcolor: '#fff3e0', borderLeft: 4, borderColor: 'warning.main' }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="center" justifyContent="space-between">
+      <Card sx={{ mb: compactLayout ? 2 : 3, p: 2, bgcolor: '#fff3e0', borderLeft: 4, borderColor: 'warning.main' }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} justifyContent="space-between">
           <Box>
-            <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 0.5, color: 'warning.dark' }}>🔍 Поиск проблемных доставок</Typography>
-            <Typography variant="body2" sx={{ color: 'text.secondary' }}>Нажмите кнопку для автоматического поиска доставок которые не завершаются</Typography>
+            <Typography variant="subtitle1" fontWeight={600} color="warning.dark">Поиск проблемных доставок</Typography>
+            <Typography variant="body2" color="text.secondary">Активные доставки без курьера, без маршрута или дольше часа.</Typography>
           </Box>
-          <Button variant="contained" color="warning" size="large" onClick={findProblemDeliveries} disabled={isSearching} sx={{ minWidth: 200 }}>
+          <Button variant="contained" color="warning" onClick={findProblemDeliveries} disabled={isSearching} sx={{ minHeight: 44, flexShrink: 0 }}>
             {isSearching ? 'Поиск...' : 'Обнаружить проблемы'}
           </Button>
         </Stack>
       </Card>
 
-      <Card sx={{ mb: 3, p: 2 }}>
+      <Card sx={{ mb: compactLayout ? 2 : 3, p: 2 }}>
         <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 1.5 }}>Отчёт и фильтр списка</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>Период фильтрует таблицу доставок сразу. По умолчанию показываются доставки за сегодня.</Typography>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="center">
-          <TextField select size="small" label="Курьер" value={selectedCourier} onChange={(e) => setSelectedCourier(e.target.value)} sx={{ minWidth: 180 }}>
+        <Stack direction="row" gap={1} useFlexGap flexWrap="wrap" alignItems="center" sx={{ '& .MuiInputBase-root, & .MuiButton-root, & .MuiToggleButton-root': { minHeight: 44 } }}>
+          <TextField select size="small" label="Курьер" value={selectedCourier} onChange={(e) => setSelectedCourier(e.target.value)} sx={{ flex: { xs: '1 1 150px', md: '0 1 180px' }, minWidth: 0 }}>
             <MenuItem value="all">Все курьеры</MenuItem>
             {couriers.map(c => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </TextField>
-          <ToggleButtonGroup value={period} exclusive size="small" onChange={(_, v) => v && setPeriod(v)}>
-            <ToggleButton value="today">Сегодня</ToggleButton><ToggleButton value="yesterday">Вчера</ToggleButton><ToggleButton value="week">Неделя</ToggleButton><ToggleButton value="month">Месяц</ToggleButton><ToggleButton value="year">Год</ToggleButton><ToggleButton value="all">Все</ToggleButton><ToggleButton value="custom">От — До</ToggleButton>
-          </ToggleButtonGroup>
+          {compactLayout ? (
+            <TextField select size="small" label="Период" value={period} onChange={e => setPeriod(e.target.value as Period)} sx={{ flex: { xs: '1 1 130px', md: '0 1 150px' }, minWidth: 0 }}>
+              {periodOptions.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+            </TextField>
+          ) : (
+            <ToggleButtonGroup aria-label="Период" value={period} exclusive size="small" onChange={(_, value) => value && setPeriod(value)} sx={{ '& .MuiToggleButton-root': { whiteSpace: 'nowrap' } }}>
+              {periodOptions.map(option => <ToggleButton key={option.value} value={option.value}>{option.label}</ToggleButton>)}
+            </ToggleButtonGroup>
+          )}
           {period === 'custom' && (
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" gap={1} useFlexGap flexWrap="wrap" sx={{ flex: { xs: '1 1 100%', md: '0 1 auto' } }}>
               <TextField
                 size="small"
                 type="date"
@@ -878,9 +902,8 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                 onChange={(e) => setCustomFrom(e.target.value)}
                 inputProps={{ max: customTo || undefined }}
                 InputLabelProps={{ shrink: true }}
-                sx={{ width: 160 }}
+                sx={{ width: { xs: 'auto', sm: 156 }, flex: { xs: '1 1 126px', sm: 'none' }, minWidth: 0 }}
               />
-              <Typography variant="body2" color="text.secondary">—</Typography>
               <TextField
                 size="small"
                 type="date"
@@ -889,11 +912,11 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                 onChange={(e) => setCustomTo(e.target.value)}
                 inputProps={{ min: customFrom || undefined }}
                 InputLabelProps={{ shrink: true }}
-                sx={{ width: 160 }}
+                sx={{ width: { xs: 'auto', sm: 156 }, flex: { xs: '1 1 126px', sm: 'none' }, minWidth: 0 }}
               />
             </Stack>
           )}
-          <ToggleButtonGroup value={reportType} exclusive size="small" onChange={(_, v) => v && setReportType(v)}>
+          <ToggleButtonGroup aria-label="Вид отчёта" value={reportType} exclusive size="small" onChange={(_, v) => v && setReportType(v)}>
             <ToggleButton value="earnings">Заработок</ToggleButton><ToggleButton value="commission">Комиссия</ToggleButton>
           </ToggleButtonGroup>
           <Button variant="contained" size="small" onClick={handleCalculate} disabled={isCalculating}>
@@ -906,10 +929,60 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
         </Stack>
       </Card>
 
-      <TextField fullWidth placeholder="Поиск по номеру телефона или имени курьера" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} sx={{ mb: 2 }} InputProps={{ startAdornment: <InputAdornment position="start"><Search /></InputAdornment> }} />
+      <TextField fullWidth size="small" label="Поиск по телефону или курьеру" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} sx={{ mb: 2, '& .MuiInputBase-root': { minHeight: 44 } }} InputProps={{ startAdornment: <InputAdornment position="start"><Search /></InputAdornment> }} />
 
-      <Card>
-        <TableContainer>
+      <Card component="section" aria-label="Список доставок">
+        {compactLayout ? <>
+          <Box aria-hidden="true" sx={{
+            display: { xs: 'none', sm: 'grid' }, gridTemplateColumns: compactDeliveryColumns,
+            gap: 1, px: 2, py: 1, bgcolor: 'grey.50', color: 'text.secondary', typography: 'body2',
+            borderBottom: '1px solid', borderColor: 'divider',
+          }}>
+            <span>Дата</span><span>Курьер</span><span>Клиент</span>
+            <Box component="span" textAlign="right">Стоимость</Box>
+            <Box component="span" textAlign="right">Статус</Box>
+          </Box>
+          <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: '1px solid', borderColor: 'divider' } }}>
+            {filteredDeliveries.map(delivery => (
+              <Box component="li" key={delivery.id}>
+                <ButtonBase
+                  component="div"
+                  onClick={() => handleRowClick(delivery)}
+                  sx={{
+                    width: '100%', px: { xs: 1.5, sm: 2 }, py: 1.5, textAlign: 'left', display: 'grid', gap: 1,
+                    alignItems: 'center', overflowWrap: 'anywhere',
+                    gridTemplateColumns: { xs: 'minmax(0, 1fr) minmax(130px, 1fr) 24px', sm: compactDeliveryColumns },
+                    gridTemplateAreas: { xs: '"courier status arrow" "client cost arrow" "date date date"', sm: '"date courier client cost status arrow"' },
+                    ...markStyle(crm.orders[`delivery-${delivery.id}`]?.color || crm.profiles[phoneKey(delivery.clientPhone || '')]?.color),
+                    '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
+                  }}
+                >
+                  <Typography component="span" variant="body2" color="text.secondary" sx={{ gridArea: 'date' }}>
+                    {formatDate(delivery.createdAt)}
+                  </Typography>
+                  <Typography component="span" variant="body2" fontWeight={600} sx={{ gridArea: 'courier' }}>
+                    {delivery.courierName || 'Без курьера'}
+                  </Typography>
+                  <Box sx={{ gridArea: 'client', '& .MuiChip-root': { maxWidth: '100%' } }}>
+                    <Typography component="span" variant="body2">{delivery.clientPhone || '—'}</Typography>
+                    <ClientMarks phone={delivery.clientPhone || ''} />
+                  </Box>
+                  <Box sx={{ gridArea: 'status', justifySelf: 'stretch', textAlign: 'right', '& .MuiChip-root': { maxWidth: '100%' } }}>
+                    {getStatusChip(delivery.status)}
+                  </Box>
+                  <Typography component="span" variant="body2" fontWeight={600} sx={{ gridArea: 'cost', textAlign: 'right' }}>
+                    {formatDeliveryCost(delivery)}
+                  </Typography>
+                  <ChevronRight sx={{ gridArea: 'arrow', color: 'text.secondary' }} />
+                </ButtonBase>
+              </Box>
+            ))}
+          </Box>
+          {deliveries.length > 0 && filteredDeliveries.length === 0 && (
+            <Typography color="text.secondary" sx={{ p: 2 }}>Доставки не найдены</Typography>
+          )}
+        </> : (
+        <TableContainer tabIndex={0} role="region" aria-label="Таблица доставок">
           <Table>
             <TableHead>
               <TableRow>
@@ -926,11 +999,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                   <TableCell>{formatDistance(delivery.distanceMeters)}</TableCell>
                   <TableCell>{formatSpeed(delivery.distanceMeters, delivery.startTime, delivery.endTime)}</TableCell>
                   <TableCell>{delivery.status === 'COMPLETED' && delivery.startTime && delivery.endTime ? formatDuration(delivery.startTime, delivery.endTime) : '—'}</TableCell>
-                  <TableCell>{delivery.fixedPrice != null && delivery.fixedPrice > 0
-                    ? `${formatCost(delivery.fixedPrice)} (фикс.)`
-                    : (delivery.status === 'IN_PROGRESS' && !(delivery.cost > 0))
-                      ? `${formatCost(delivery.liveCost || 0)} (счётчик)`
-                      : formatCost(delivery.cost || 0)}</TableCell>
+                  <TableCell>{formatDeliveryCost(delivery)}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       {getStatusChip(delivery.status)}
@@ -963,6 +1032,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
             </TableBody>
           </Table>
         </TableContainer>
+        )}
       </Card>
 
       <Dialog open={assignOpen} onClose={() => setAssignOpen(false)} maxWidth="xs" fullWidth>
@@ -991,7 +1061,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
             ))}
           </TextField>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ '& .MuiButton-root': { minHeight: 44 } }}>
           <Button onClick={() => setAssignOpen(false)}>Отмена</Button>
           <Button variant="contained" onClick={handleAssignSubmit} disabled={assignBusy || !assignCourierId}>
             {assignBusy ? 'Назначение...' : (assignMode === 'assign' ? 'Назначить' : 'Переназначить')}
@@ -1008,7 +1078,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
         />
       )}
 
-      <Dialog open={editOpen} onClose={closeEditDialog} maxWidth="md" fullWidth>
+      <Dialog open={editOpen} onClose={closeEditDialog} maxWidth="md" fullWidth fullScreen={fullScreenDialog}>
         <DialogTitle>Редактировать активный заказ</DialogTitle>
         <DialogContent>
           <Grid container spacing={2} sx={{ mt: 0.5 }}>
@@ -1148,7 +1218,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
               )}
           </Grid>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ '& .MuiButton-root': { minHeight: 44 } }}>
           <Button onClick={closeEditDialog} disabled={isSavingEdit}>Отмена</Button>
           <Button variant="contained" onClick={handleSaveEdit} disabled={isSavingEdit}>
             {isSavingEdit ? 'Сохранение...' : 'Сохранить изменения'}
@@ -1156,8 +1226,8 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} maxWidth="md" fullWidth>
-        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Dialog open={detailOpen} onClose={() => setDetailOpen(false)} maxWidth="md" fullWidth fullScreen={fullScreenDialog}>
+        <DialogTitle sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
           Детали доставки
           {selectedDelivery && getStatusChip(selectedDelivery.status)}
         </DialogTitle>
@@ -1253,6 +1323,7 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                   </Alert>
                 )}
               <Grid container spacing={2}>
+                <Grid item xs={6}><Typography variant="body2" color="text.secondary">Создан</Typography><Typography>{formatDate(selectedDelivery.createdAt)}</Typography></Grid>
                 <Grid item xs={6}><Typography variant="body2" color="text.secondary">Курьер</Typography><Typography fontWeight={600}>{selectedDelivery.courierName}</Typography></Grid>
                 <Grid item xs={6}><Typography variant="body2" color="text.secondary">Клиент</Typography><Typography fontWeight={600}>{selectedDelivery.clientPhone}</Typography></Grid>
                 <Grid item xs={6}><Typography variant="body2" color="text.secondary">Тип заказа</Typography><Typography fontWeight={600}>{selectedDelivery.orderKind === 'MARKETPLACE' ? 'Админ заказ' : 'Обычный'}</Typography></Grid>
@@ -1291,7 +1362,6 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                   const overdue = elapsedMs >= limit * 60_000;
                   const value = `${formatDurationMs(elapsedMs)}${acceptanceMs == null ? ' (идёт)' : ' (зафиксировано)'}`;
                   return <>
-                    <Grid item xs={6}><Typography variant="body2" color="text.secondary">Создан</Typography><Typography>{formatDate(selectedDelivery.createdAt)}</Typography></Grid>
                     <Grid item xs={6}><Typography variant="body2" color="text.secondary">Принятие заказа</Typography><Typography fontWeight={600} color={overdue ? 'error.main' : 'primary.main'}>{value} / лимит {limit} мин</Typography></Grid>
                     <Grid item xs={12}><Divider /></Grid>
                   </>;
@@ -1300,20 +1370,20 @@ const Deliveries: React.FC<DeliveriesProps> = ({ adminId }) => {
                 <Grid item xs={4}><Typography variant="body2" color="text.secondary">Конец</Typography><Typography>{selectedDelivery.endTime ? formatDate(selectedDelivery.endTime) : 'В процессе'}</Typography></Grid>
                 <Grid item xs={4}><Typography variant="body2" color="text.secondary">Длительность</Typography><Typography>{formatDuration(selectedDelivery.startTime, selectedDelivery.endTime)}</Typography></Grid>
                 <Grid item xs={12}><Divider /></Grid>
-                <Grid item xs={3}><Typography variant="body2" color="text.secondary">Расстояние</Typography><Typography fontWeight={600}>{formatDistance(selectedDelivery.distanceMeters)}</Typography></Grid>
-                <Grid item xs={3}><Typography variant="body2" color="text.secondary">Стоимость</Typography><Typography fontWeight={600} color="green">{formatCost(selectedDelivery.fixedPrice ?? selectedDelivery.cost ?? selectedDelivery.liveCost ?? 0)}</Typography></Grid>
-                <Grid item xs={3}><Typography variant="body2" color="text.secondary">Комиссия</Typography><Typography fontWeight={600} color="orange">{formatCost(selectedDelivery.commission || 0)}</Typography></Grid>
-                <Grid item xs={3}><Typography variant="body2" color="text.secondary">Ожидание</Typography><Typography fontWeight={600}>{selectedDelivery.waitingMinutes ? `${Math.ceil(selectedDelivery.waitingMinutes)} мин (${formatCost(selectedDelivery.waitingCost || 0)})` : '—'}</Typography></Grid>
-                <Grid item xs={3}><Typography variant="body2" color="text.secondary">Ср. скорость</Typography><Typography fontWeight={600} color="primary">{formatSpeed(selectedDelivery.distanceMeters, selectedDelivery.startTime, selectedDelivery.endTime)}</Typography></Grid>
-                <Grid item xs={3}><Typography variant="body2" color="text.secondary">Макс. скорость</Typography><Typography fontWeight={600} color="error">{selectedDelivery.maxSpeedKmh != null ? `${selectedDelivery.maxSpeedKmh.toFixed(1)} км/ч` : '—'}</Typography></Grid>
+                <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Расстояние</Typography><Typography fontWeight={600}>{formatDistance(selectedDelivery.distanceMeters)}</Typography></Grid>
+                <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Стоимость</Typography><Typography fontWeight={600} color="green">{formatDeliveryCost(selectedDelivery)}</Typography></Grid>
+                <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Комиссия</Typography><Typography fontWeight={600} color="orange">{formatCost(selectedDelivery.commission || 0)}</Typography></Grid>
+                <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Ожидание</Typography><Typography fontWeight={600}>{selectedDelivery.waitingMinutes ? `${Math.ceil(selectedDelivery.waitingMinutes)} мин (${formatCost(selectedDelivery.waitingCost || 0)})` : '—'}</Typography></Grid>
+                <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Ср. скорость</Typography><Typography fontWeight={600} color="primary">{formatSpeed(selectedDelivery.distanceMeters, selectedDelivery.startTime, selectedDelivery.endTime)}</Typography></Grid>
+                <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Макс. скорость</Typography><Typography fontWeight={600} color="error">{selectedDelivery.maxSpeedKmh != null ? `${selectedDelivery.maxSpeedKmh.toFixed(1)} км/ч` : '—'}</Typography></Grid>
                 {selectedDelivery.status === 'IN_PROGRESS' && selectedDelivery.currentSpeedKmh != null && (
-                  <Grid item xs={3}><Typography variant="body2" color="text.secondary">Тек. скорость</Typography><Typography fontWeight={600} color="success.main">{`${selectedDelivery.currentSpeedKmh.toFixed(1)} км/ч`}</Typography></Grid>
+                  <Grid item xs={6} sm={3}><Typography variant="body2" color="text.secondary">Тек. скорость</Typography><Typography fontWeight={600} color="success.main">{`${selectedDelivery.currentSpeedKmh.toFixed(1)} км/ч`}</Typography></Grid>
                 )}
               </Grid>
             </Box>
           )}
         </DialogContent>
-        <DialogActions>
+        <DialogActions disableSpacing sx={{ gap: 0.5, flexWrap: 'wrap', '& .MuiButton-root': { minHeight: 44 } }}>
           {selectedDelivery && <Button onClick={() => navigate(`/chats?deliveryId=${encodeURIComponent(selectedDelivery.id)}&share=ORDER`)}>Поделиться в чате</Button>}
           {selectedDelivery && selectedDelivery.status === 'COMPLETED' && (
             <Button color="error" variant="outlined" disabled={changingStatusId === selectedDelivery.id} onClick={() => handleChangeStatus(selectedDelivery, 'CANCELLED')}>Изменить на "Отменена"</Button>

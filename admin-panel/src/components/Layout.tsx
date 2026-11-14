@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { AdminBalanceAlerts } from './BalanceRequests';
 import { useCrm } from './Crm';
 import AdminShortcuts from './AdminShortcuts';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, List, ListItem,
-  ListItemButton, ListItemIcon, ListItemText, IconButton, Divider, Badge, Button
+  ListItemButton, ListItemIcon, ListItemText, IconButton, Divider, Badge, Button, useMediaQuery
 } from '@mui/material';
+import type { Theme } from '@mui/material/styles';
 import {
   Chat as ChatIcon,
   Dashboard as DashboardIcon,
@@ -35,6 +36,10 @@ import {
 
 const drawerWidth = 260;
 
+export function useCompactAdminLayout() {
+  return useMediaQuery((theme: Theme) => `${theme.breakpoints.down('lg')}, (pointer: coarse) and (max-width: 1536px)`);
+}
+
 interface LayoutProps {
   onLogout: () => void;
   isSuperAdmin: boolean;
@@ -44,8 +49,13 @@ interface LayoutProps {
 const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const compactLayout = useCompactAdminLayout();
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const crm = useCrm();
+
+  useEffect(() => {
+    setNavigationOpen(false);
+  }, [compactLayout, location.key]);
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/' },
@@ -56,7 +66,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
     { text: 'Доставки', icon: <DeliveryIcon />, path: '/deliveries' },
     { text: 'Smart Dispatch', icon: <SmartDispatchIcon />, path: '/smart-dispatch' },
     { text: 'Клиенты', icon: <ClientsIcon />, path: '/clients' },
-    { text: 'Обращения курьеров', icon: <Badge badgeContent={crm.requests.length} color="error"><PeopleIcon /></Badge>, path: '/dispatcher-requests' },
+    { text: 'Обращения курьеров', icon: <Badge badgeContent={crm.requests.length || undefined} color="error"><PeopleIcon /></Badge>, path: '/dispatcher-requests' },
     { text: 'Тарифы', icon: <TariffIcon />, path: '/tariffs' },
     { text: 'Комиссия', icon: <WalletIcon />, path: '/commission' },
     { text: 'Логины', icon: <KeyIcon />, path: '/credentials' },
@@ -73,7 +83,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
   ];
 
   const drawer = (
-    <Box>
+    <Box component="nav" id="admin-navigation" aria-label="Разделы админ-панели">
       <Toolbar>
         <Typography variant="h6" sx={{ fontWeight: 700, color: 'primary.main' }}>
           ZaKi Admin
@@ -85,9 +95,10 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
           <ListItem key={item.text} disablePadding>
             <ListItemButton
               selected={location.pathname === item.path}
+              aria-current={location.pathname === item.path ? 'page' : undefined}
               onClick={() => {
                 navigate(item.path);
-                setMobileOpen(false);
+                setNavigationOpen(false);
               }}
               sx={{
                 mx: 1,
@@ -123,65 +134,47 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
   );
 
   return (
-    <Box sx={{ display: 'flex' }}>
-      <AppBar
-        position="fixed"
-        sx={{
-          width: { sm: `calc(100% - ${drawerWidth}px)` },
-          ml: { sm: `${drawerWidth}px` },
-          backgroundColor: 'white',
-          color: 'text.primary',
-          boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
-        }}
+    <Box sx={{ display: 'flex', minHeight: '100dvh' }}>
+      <Drawer
+        variant={compactLayout ? 'temporary' : 'permanent'}
+        open={!compactLayout || navigationOpen}
+        onClose={() => setNavigationOpen(false)}
+        ModalProps={{ keepMounted: true }}
+        sx={{ width: compactLayout ? undefined : drawerWidth, flexShrink: 0, '& .MuiDrawer-paper': { width: drawerWidth } }}
       >
-        <Toolbar>
-          <IconButton
-            edge="start"
-            onClick={() => setMobileOpen(!mobileOpen)}
-            sx={{ mr: 2, display: { sm: 'none' } }}
-          >
-            <MenuIcon />
-          </IconButton>
-          <Typography variant="h6" noWrap sx={{ fontWeight: 600 }}>
-            {menuItems.find(i => i.path === location.pathname)?.text || 'ZaKi Admin'}
-          </Typography>
-          <Box sx={{ flexGrow: 1 }} />
-          <AdminShortcuts />
-          <Button onClick={() => navigate('/dispatcher-requests')} sx={{mr: 2}}><Badge badgeContent={crm.requests.length} color="error">Обращения</Badge></Button>
-          <AdminBalanceAlerts />
-        </Toolbar>
-      </AppBar>
+        {drawer}
+      </Drawer>
 
-      <Box component="nav" sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}>
-        <Drawer
-          variant="temporary"
-          open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
-          sx={{ display: { xs: 'block', sm: 'none' }, '& .MuiDrawer-paper': { width: drawerWidth } }}
-        >
-          {drawer}
-        </Drawer>
-        <Drawer
-          variant="permanent"
-          sx={{ display: { xs: 'none', sm: 'block' }, '& .MuiDrawer-paper': { width: drawerWidth } }}
-          open
-        >
-          {drawer}
-        </Drawer>
-      </Box>
-
-      <Box
-        component="main"
-        sx={{
-          flexGrow: 1,
-          minWidth: 0,
-          p: 3,
-          width: { xs: '100%', sm: `calc(100% - ${drawerWidth}px)` },
-          mt: 8,
-          minHeight: '100vh',
-        }}
-      >
-        {children}
+      <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+        <AppBar position="sticky" sx={{ backgroundColor: 'white', color: 'text.primary', boxShadow: '0 1px 4px rgba(0,0,0,0.08)' }}>
+          <Toolbar sx={{ gap: { xs: 0.5, sm: 1 }, '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 } }}>
+            {compactLayout && (
+              <IconButton
+                edge="start"
+                aria-label="Меню навигации"
+                aria-controls="admin-navigation"
+                aria-expanded={navigationOpen}
+                onClick={() => setNavigationOpen(true)}
+              >
+                <MenuIcon />
+              </IconButton>
+            )}
+            <Typography variant="h6" noWrap sx={{ flex: 1, minWidth: 0, fontWeight: 600, fontSize: { xs: '1rem', sm: '1.25rem' } }}>
+              {menuItems.find(i => i.path === location.pathname)?.text || 'ZaKi Admin'}
+            </Typography>
+            <AdminShortcuts />
+            <Button aria-label="Обращения курьеров" onClick={() => navigate('/dispatcher-requests')} sx={{ minWidth: 44, minHeight: 44 }}>
+              <Badge badgeContent={crm.requests.length} color="error">
+                <ChatIcon sx={{ display: { xs: 'block', sm: 'none' } }} />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Обращения</Box>
+              </Badge>
+            </Button>
+            <AdminBalanceAlerts />
+          </Toolbar>
+        </AppBar>
+        <Box component="main" sx={{ p: { xs: 1.5, sm: 2, lg: 3 } }}>
+          {children}
+        </Box>
       </Box>
     </Box>
   );
