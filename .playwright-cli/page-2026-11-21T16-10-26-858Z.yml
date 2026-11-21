@@ -1,0 +1,21 @@
+- generic [ref=e5]:
+  - heading "ZaKi Admin" [level=4] [ref=e6]
+  - paragraph [ref=e7]: Панель управления
+  - generic [ref=e8]:
+    - generic [ref=e9]:
+      - generic:
+        - text: Логин
+        - generic [aria-hidden]: "*"
+      - generic [ref=e10]:
+        - textbox "Логин" [ref=e11]
+        - group [aria-hidden]:
+          - generic: Логин *
+    - generic [ref=e12]:
+      - generic:
+        - text: Пароль
+        - generic [aria-hidden]: "*"
+      - generic [ref=e13]:
+        - textbox "Пароль" [ref=e14]
+        - group [aria-hidden]:
+          - generic: Пароль *
+    - button "Войти" [ref=e15] [cursor=pointer]

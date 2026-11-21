@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { AdminBalanceAlerts } from './BalanceRequests';
 import { useCrm } from './Crm';
 import AdminShortcuts from './AdminShortcuts';
+import InstallAdminApp from './InstallAdminApp';
 import {
   Box, Drawer, AppBar, Toolbar, Typography, List, ListItem,
   ListItemButton, ListItemIcon, ListItemText, IconButton, Divider, Badge, Button, useMediaQuery
@@ -90,6 +91,7 @@ const Layout: React.FC<LayoutProps> = ({ onLogout, isSuperAdmin, children }) => 
         </Typography>
       </Toolbar>
       <Divider />
+      <InstallAdminApp />
       <List>
         {menuItems.map((item) => (
           <ListItem key={item.text} disablePadding>

@@ -194,6 +194,22 @@ and at most 2 concurrent in-progress deliveries.
 
 ## 4. Admin web application
 
+Installable web app: `admin-panel/public/manifest.webmanifest`, PNG icons in
+`public/icons/`, and root-scoped `public/admin-sw.js`, registered by `src/main.tsx`.
+`components/InstallAdminApp.tsx` adds installation to the navigation menu, retains
+the browser offer through login, hides in standalone/native wrappers, and provides
+browser-specific manual instructions. The worker loads live navigations and caches
+only `public/offline.html`. Firebase push retains its separate existing scope.
+Verify with a staged build and `npm run test:push-worker`, then check manifest,
+worker activation, install UI, and offline navigation in a browser.
+Published on 2026-11-21 to `https://zakitaksometr.web.app`, Hosting version
+`a3b2e3e381548616`, bundle `index-DkmmTOXD.js`. All 11 staged file hashes and
+15 download links verified, existing Hosting configuration preserved. Live browser
+verified manifest, activated worker, offline help and online recovery. Chromium's
+installability check reported only the automated incognito context restriction;
+actual installation on a handset remains a manual check. Release evidence is in
+`.release/installable-admin-2026-11-21/`.
+
 Entry chain:
 
 ```text
