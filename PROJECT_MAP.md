@@ -84,6 +84,15 @@ All Android paths in this table are relative to:
 - Courier bottom navigation: `presentation/components/CourierBottomBar.kt`; Home, Orders (map on Home), Chats, Profile. Chat unread badge is shown on Home’s bottom item.
 - Manifest/services/permissions: `android/app/src/main/AndroidManifest.xml`
 - Build/version/dependencies: `android/app/build.gradle.kts`
+- Embedded Android admin: `presentation/admin/AdminPanelScreen.kt` serves
+  `android/app/src/main/assets/admin/` at the existing Hosting origin. Refresh the
+  packaged panel from current React sources with
+  `./android/tools/update-admin-assets.ps1` before building an admin APK.
+  Version 1.10.25 / code 47 includes the tablet navigation, compact delivery list,
+  device-width WebView viewport and 48 dp native toolbar. MainActivity handles
+  window-size/orientation/keyboard changes to retain WebView forms and scroll
+  state, and resizes for the keyboard. Android WebView skips the installable-web
+  service worker so the embedded copy remains the source for its navigations.
 - Google Play preparation: `android/play/README.md` (listing, Data safety,
   published public pages, device checks and verification status). Build with API 36,
   AGP 8.10.1 / Gradle 8.11.1. `:app:bundleRelease` produces an unsigned AAB unless
@@ -1159,7 +1168,17 @@ Build, 32 JVM tests, release lint and signature/ZIP checks passed; details and h
 in `android/play/verification.md`. Console upload remains blocked as recorded in
 `android/play/console-status.md`; this is a prepared bundle, not a published release.
 
-Latest prepared Play bundle: **1.10.24 / code 46**, 2026-11-13,
+Latest prepared Play bundle: **1.10.25 / code 47**, 2026-11-21,
+`.release/google-play-1.10.25/ZaKi-Courier-1.10.25-play.aab`. Includes the tablet
+admin WebView and current embedded React panel. All 43 release JVM tests,
+lintRelease (0 errors), bundleRelease, the existing upload certificate,
+bundletool and ZIP/16 KiB configuration checks passed. Embedded admin files match
+the signed AAB. Device rotation/keyboard checks remain incomplete because the
+emulator System UI repeatedly stopped responding. The user uploads the bundle.
+Play Console is accessible as of 2026-11-21; published Production is 1.10.23 / code
+45, released 2026-11-14. Details: `android/play/console-status.md`.
+
+Previous prepared Play bundle: **1.10.24 / code 46**, 2026-11-13,
 `.release/google-play-1.10.24/ZaKi-Courier-1.10.24-play.aab`. Courier screens
 use the per-courier active order limit. All 43 release JVM tests, lintRelease
 (0 errors), upload signature, bundletool and ZIP/16 KiB validation passed.

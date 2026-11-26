@@ -32,9 +32,13 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/delivery_photo_paths" />
         </provider>
 
+        <!-- Retain the admin WebView and in-progress forms across window resizing. -->
         <activity
             android:name=".presentation.MainActivity"
             android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.ZaKiTaksometr.Splash">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

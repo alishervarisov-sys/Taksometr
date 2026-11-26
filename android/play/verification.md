@@ -1,5 +1,27 @@
 # Проверка сборок Google Play
 
+## Обновление Google Play 1.10.25 — 21.11.2026
+
+- Подписанный AAB: `.release/google-play-1.10.25/ZaKi-Courier-1.10.25-play.aab`.
+  Package `com.zaki.taksometr`, versionCode `47`, versionName `1.10.25`,
+  targetSdk `36`, debuggable `false`. SHA-256
+  `eb97138778e39128860164c3c4d98f07797fb748e62f5b7bb9166328f2aa65b4`.
+- Повторно использован прежний upload certificate SHA-256
+  `67d6dbece76508d021d95daba66972b3de2757c2ee1ffaf998a66db4a0430329`.
+  jarsigner, bundletool validate, ZIP CRC и PAGE_ALIGNMENT_16K прошли;
+  native `.so` отсутствуют. Все 11 встроенных admin-файлов в AAB совпадают с
+  текущими assets, включая `index-BSD-jL6X.js`.
+- `testReleaseUnitTest lintRelease bundleRelease -PpreparePlayRelease
+  -Pkotlin.incremental=false --max-workers=2`: BUILD SUCCESSFUL in 9m 36s.
+  Все 43 теста прошли, lint — 0 ошибок. Проверены configChanges, adjustResize
+  и resizeableActivity в манифесте итогового AAB. R8 mapping, русский текст
+  изменений, SHA256SUMS и результаты проверок сохранены рядом с AAB.
+- Проверка поворота и клавиатуры на устройстве остаётся незавершённой:
+  системный интерфейс эмулятора переставал отвечать и после перезагрузки.
+  Тестовое приложение удалено, настройки эмулятора восстановлены.
+- Через обычный браузер проверены Dashboard и Production 1.10.23 / code 45
+  от 14.11.2026. Пользователь попросил самостоятельно загрузить обновление.
+
 ## Обновление Google Play 1.10.22 — 31.10.2026
 
 - Package: `com.zaki.taksometr`, versionName `1.10.22`, versionCode `44`,

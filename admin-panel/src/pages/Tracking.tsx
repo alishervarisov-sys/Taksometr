@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Box, Typography, Card, CardContent, Chip, List, ListItem,
   ListItemButton, ListItemText, TextField, CircularProgress,
-  Divider, Alert,
+  Divider, Alert, Button,
 } from '@mui/material';
 import { collection, query, where, onSnapshot, getDocs, orderBy } from 'firebase/firestore';
 import { GoogleMap, useJsApiLoader, MarkerF, PolylineF } from '@react-google-maps/api';
@@ -21,7 +21,7 @@ interface TrackPoint {
   latitude: number;
   longitude: number;
   timestamp: number;
-  onMeter: boolean;
+  onMeter: boolean | null;
   speedKmh?: number;
   accuracy?: number;
 }
@@ -94,6 +94,10 @@ const Tracking: React.FC<TrackingProps> = () => {
   const [points, setPoints] = useState<TrackPoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
+  const [selectedSuspicion, setSelectedSuspicion] = useState<number | null>(null);
+  const couriersRef = useRef(couriers);
+  couriersRef.current = couriers;
 
   const { isLoaded, loadError } = useJsApiLoader({
     id: 'google-map-script',
@@ -121,6 +125,8 @@ const Tracking: React.FC<TrackingProps> = () => {
     let cancelled = false;
     setLoading(true);
     setError(null);
+    setPoints([]);
+    setSelectedSuspicion(null);
 
     (async () => {
       try {
@@ -139,12 +145,19 @@ const Tracking: React.FC<TrackingProps> = () => {
             latitude: x.latitude,
             longitude: x.longitude,
             timestamp: x.timestamp,
-            onMeter: !!x.onMeter,
+            onMeter: typeof x.onMeter === 'boolean' ? x.onMeter : null,
             speedKmh: x.speedKmh,
             accuracy: x.accuracy,
           } as TrackPoint;
         }).filter(p => typeof p.latitude === 'number' && typeof p.longitude === 'number');
         setPoints(pts);
+        const lastPoint = pts[pts.length - 1];
+        const lastLocation = couriersRef.current.find(c => c.id === selectedCourier)?.lastLocation;
+        if (lastPoint) {
+          setMapCenter({ lat: lastPoint.latitude, lng: lastPoint.longitude });
+        } else if (lastLocation) {
+          setMapCenter({ lat: lastLocation.latitude, lng: lastLocation.longitude });
+        }
       } catch (e: any) {
         // Log the raw technical error so it can be found in the server logs
         // (Firebase console -> Hosting/Cloud Logging). We never surface the raw
@@ -177,17 +190,20 @@ const Tracking: React.FC<TrackingProps> = () => {
       if (prev && !isGap) {
         const d = distanceMeters(prev, p);
         totalDist += d;
-        if (p.onMeter) onMeterDist += d; else offMeterDist += d;
+        if (p.onMeter === true) onMeterDist += d; else if (p.onMeter === false) offMeterDist += d;
       }
       if (prev && isGap) {
         gaps.push({ from: prev.timestamp, to: p.timestamp });
       }
 
+      // Unknown meter state is not evidence of off-meter driving.
+      if (p.onMeter === null) { current = null; continue; }
+
       // Start a new segment on the first point, a meter flip, or after a gap.
       if (!current || current.onMeter !== p.onMeter || isGap) {
         current = { onMeter: p.onMeter, path: [] };
         // Bridge across a meter flip (no gap) so the line stays continuous.
-        if (prev && !isGap) current.path.push({ lat: prev.latitude, lng: prev.longitude });
+        if (prev && prev.onMeter !== null && !isGap) current.path.push({ lat: prev.latitude, lng: prev.longitude });
         segments.push(current);
       }
       current.path.push({ lat: p.latitude, lng: p.longitude });
@@ -210,17 +226,26 @@ const Tracking: React.FC<TrackingProps> = () => {
     };
   }, [points]);
 
-  const courier = couriers.find(c => c.id === selectedCourier) || null;
+  // Only consecutive points explicitly recorded without a meter form evidence.
+  // A GPS gap or an unknown state ends the run; neither implies a delivery.
+  const suspicions = useMemo(() => {
+    const runs: Array<{ points: TrackPoint[]; distance: number }> = [];
+    let run: { points: TrackPoint[]; distance: number } | null = null;
+    for (const point of points) {
+      if (point.onMeter !== false) { run = null; continue; }
+      const previous = run?.points[run.points.length - 1];
+      if (!run || !previous || point.timestamp - previous.timestamp > GAP_THRESHOLD_MS) {
+        run = { points: [point], distance: 0 };
+        runs.push(run);
+      } else {
+        run.distance += distanceMeters(previous, point);
+        run.points.push(point);
+      }
+    }
+    return runs.filter(item => item.points.length >= 2 && item.distance > 0);
+  }, [points]);
 
-  const mapCenter = useMemo(() => {
-    if (points.length) {
-      return { lat: points[points.length - 1].latitude, lng: points[points.length - 1].longitude };
-    }
-    if (courier?.lastLocation) {
-      return { lat: courier.lastLocation.latitude, lng: courier.lastLocation.longitude };
-    }
-    return DEFAULT_CENTER;
-  }, [points, courier]);
+  const courier = couriers.find(c => c.id === selectedCourier) || null;
 
   const renderMap = () => {
     if (loadError) {
@@ -269,6 +294,12 @@ const Tracking: React.FC<TrackingProps> = () => {
               label={{ text: 'B', color: 'white', fontWeight: 'bold' }}
             />
           )}
+          {selectedSuspicion !== null && suspicions[selectedSuspicion] && (
+            <PolylineF
+              path={suspicions[selectedSuspicion].points.map(p => ({ lat: p.latitude, lng: p.longitude }))}
+              options={{ strokeColor: '#ff9800', strokeOpacity: 1, strokeWeight: 8, zIndex: 10 }}
+            />
+          )}
         </GoogleMap>
         {selectedCourier && !loading && !error && stats.count === 0 && (
           <Alert severity="info" sx={{ position: 'absolute', top: 16, left: 16, right: 16, zIndex: 1 }}>
@@ -285,7 +316,7 @@ const Tracking: React.FC<TrackingProps> = () => {
         Трекинг курьеров
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        Полный маршрут курьера за день. <b style={{ color: ON_METER_COLOR }}>Зелёный</b> — со счётчиком,
+        Полный маршрут курьера за день. <b style={{ color: ON_METER_COLOR }}>Синий</b> — со счётчиком,
         {' '}<b style={{ color: OFF_METER_COLOR }}>красный</b> — без счётчика.
       </Typography>
 
@@ -380,6 +411,51 @@ const Tracking: React.FC<TrackingProps> = () => {
           {renderMap()}
         </Card>
       </Box>
+
+      <Card sx={{ mt: 3 }}>
+        <CardContent>
+          <Typography variant="h6" sx={{ fontWeight: 700 }}>Подозрительные перемещения без счётчика</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>
+            GPS показывает перемещение при выключенном счётчике, но сам по себе не доказывает доставку.
+            Расстояние приблизительное; пропуски GPS разделяют участки.
+          </Typography>
+          {!selectedCourier ? (
+            <Alert severity="info">Выберите курьера и дату для просмотра участков.</Alert>
+          ) : loading ? (
+            <CircularProgress size={24} />
+          ) : error ? (
+            <Alert severity="error">Статистика недоступна: не удалось загрузить маршрут.</Alert>
+          ) : points.length === 0 ? (
+            <Alert severity="info">Нет GPS-данных за выбранный день.</Alert>
+          ) : suspicions.length === 0 ? (
+            <Alert severity="success">Участков с несколькими GPS-точками без счётчика не найдено.</Alert>
+          ) : (
+            <>
+              <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+                {courier?.name}: участков — {suspicions.length}, расстояние — {fmtKm(suspicions.reduce((sum, item) => sum + item.distance, 0))}
+              </Typography>
+              {suspicions.map((item, index) => {
+                const first = item.points[0];
+                const last = item.points[item.points.length - 1];
+                return (
+                  <Box key={`${first.timestamp}-${index}`} sx={{ py: 1.5, borderTop: 1, borderColor: 'divider', display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Box>
+                      <Typography variant="subtitle2">#{index + 1} · {fmtTime(first.timestamp)}–{fmtTime(last.timestamp)} · {fmtKm(item.distance)} · {fmtDuration(last.timestamp - first.timestamp)}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        GPS: {item.points.length} точек · начало {first.latitude.toFixed(5)}, {first.longitude.toFixed(5)} · конец {last.latitude.toFixed(5)}, {last.longitude.toFixed(5)}
+                      </Typography>
+                    </Box>
+                    <Button size="small" variant={selectedSuspicion === index ? 'contained' : 'outlined'} onClick={() => {
+                      setSelectedSuspicion(index);
+                      setMapCenter({ lat: (first.latitude + last.latitude) / 2, lng: (first.longitude + last.longitude) / 2 });
+                    }}>Показать на карте</Button>
+                  </Box>
+                );
+              })}
+            </>
+          )}
+        </CardContent>
+      </Card>
     </Box>
   );
 };
