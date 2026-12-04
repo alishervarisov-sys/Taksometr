@@ -4515,10 +4515,23 @@ async function buildDailyReportText(): Promise<string> {
 
   // Query only by endTime range to avoid composite index requirement;
   // filter status in code.
-  const snapshot = await db.collection("deliveries")
-    .where("endTime", ">=", startOfDayTj)
-    .where("endTime", "<=", endOfDayTj)
-    .get();
+  const [snapshot, paidTransactions] = await Promise.all([
+    db.collection("deliveries")
+      .where("endTime", ">=", startOfDayTj)
+      .where("endTime", "<=", endOfDayTj)
+      .get(),
+    db.collection("transactions").where("paymentStatus", "==", "PAID").get(),
+  ]);
+
+  let paidCents = 0;
+  paidTransactions.forEach((doc) => {
+    const payment = doc.data();
+    const paidAt = payment.paidAt ?? payment.paymentStatusUpdatedAt ?? payment.createdAt;
+    if (payment.type !== "TOP_UP" || typeof payment.amount !== "number" ||
+        !Number.isFinite(payment.amount) || payment.amount <= 0 ||
+        typeof paidAt !== "number" || paidAt < startOfDayTj || paidAt > endOfDayTj) return;
+    paidCents += Math.round(payment.amount * 100);
+  });
 
   const courierMap: {[id: string]: {name: string; count: number; commission: number}} = {};
   let totalCommission = 0;
@@ -4554,6 +4567,8 @@ async function buildDailyReportText(): Promise<string> {
     text += `\n✅ *Итого заказов: ${totalOrders}*`;
     text += `\n💰 *Итого комиссия: ${totalCommission.toLocaleString("ru-RU")} сомони*`;
   }
+
+  text += `\n💵 *Оплачено курьерами: ${(paidCents / 100).toLocaleString("ru-RU", {maximumFractionDigits: 2})} сомони*`;
 
   return text;
 }
